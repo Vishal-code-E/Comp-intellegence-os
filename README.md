@@ -37,7 +37,7 @@ scripts/benchmark/     trial runner, summary, extraction accuracy
 ## Develop in VS Code
 
 ```
-git clone https://github.com/Vishal-code-E/comi.git && cd comi
+git clone https://github.com/Vishal-code-E/comp-intellegence-os.git && cd comp-intellegence-os
 code .
 python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"   # Windows: .venv\Scripts\pip
 cp .env.example .env
