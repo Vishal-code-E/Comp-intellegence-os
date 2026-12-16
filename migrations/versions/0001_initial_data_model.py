@@ -134,6 +134,8 @@ def upgrade() -> None:
     sa.Column('last_success_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('baseline_observation_id', sa.UUID(), nullable=True),
     sa.Column('latest_observation_id', sa.UUID(), nullable=True),
+    sa.Column('candidate_hash', sa.String(length=64), nullable=True),
+    sa.Column('candidate_count', sa.Integer(), server_default='0', nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.CheckConstraint("health_status IN ('unknown', 'healthy', 'degraded', 'failing', 'stopped')", name=op.f('ck_public_sources_health_status_valid')),
     sa.CheckConstraint("policy_status IN ('pending', 'approved', 'disallowed', 'blocked', 'unsupported')", name=op.f('ck_public_sources_policy_status_valid')),

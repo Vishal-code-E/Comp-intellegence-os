@@ -1,0 +1,19 @@
+{
+  "_comment": "Manual labels for extraction-accuracy benchmarks (R&D gate: >=95% field accuracy). Values are fictional fixtures.",
+  "acme/pricing.v1.html": [
+    {"plan_key": "free", "amount_minor": 0, "currency": null, "billing_period": "none", "pricing_unit": "flat"},
+    {"plan_key": "team", "amount_minor": 1200, "currency": "USD", "billing_period": "month", "pricing_unit": "per_seat"},
+    {"plan_key": "pro", "amount_minor": 2900, "currency": "USD", "billing_period": "month", "pricing_unit": "flat"},
+    {"plan_key": "enterprise", "amount_minor": null, "currency": null, "billing_period": "none", "pricing_unit": "flat"}
+  ],
+  "acme/pricing.v4.html": [
+    {"plan_key": "free", "amount_minor": 0, "currency": null, "billing_period": "none", "pricing_unit": "flat"},
+    {"plan_key": "business", "amount_minor": 5900, "currency": "USD", "billing_period": "month", "pricing_unit": "flat"},
+    {"plan_key": "pro", "amount_minor": 3500, "currency": "USD", "billing_period": "month", "pricing_unit": "flat"},
+    {"plan_key": "enterprise", "amount_minor": null, "currency": null, "billing_period": "none", "pricing_unit": "flat"}
+  ],
+  "jsonld/pricing.html": [
+    {"plan_key": "starter", "amount_minor": 900, "currency": "EUR", "billing_period": "month", "pricing_unit": "flat"},
+    {"plan_key": "scale", "amount_minor": 129000, "currency": "EUR", "billing_period": "year", "pricing_unit": "flat"}
+  ]
+}

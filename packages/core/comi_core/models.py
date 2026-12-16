@@ -344,6 +344,10 @@ class PublicSource(Base):
     last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     baseline_observation_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     latest_observation_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # Confirmation state: normalized hash of a differing observation and how
+    # many consecutive checks have seen it (MON-07).
+    candidate_hash: Mapped[str | None] = mapped_column(String(64))
+    candidate_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = _ts()
     __table_args__ = (
         _enum_check("policy_status", PolicyStatus),
