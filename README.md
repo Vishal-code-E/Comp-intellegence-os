@@ -1,0 +1,64 @@
+# Comi: competitor intelligence research prototype
+
+Phase 1 of the Competitor Intelligence SaaS spec (v0.1): an instrumented
+research prototype for the R&D gate. Deterministic collection, extraction
+and change detection; no mandatory LLM calls; no CAPTCHA or robots bypass.
+
+## Layout
+
+```
+apps/web/              Next.js placeholder (research source list)
+services/api/          FastAPI: health + research/admin routes
+services/worker/       collection, extraction, events, scheduler, Celery
+packages/core/         settings, DB session, SQLAlchemy data model
+packages/contracts/    API contracts (pydantic) + exported JSON Schema
+migrations/            Alembic migrations (append-only triggers, seed plans/rate card)
+tests/fixtures/        fictional fixture pages, robots.txt, manual labels
+tests/unit, tests/integration
+infra/                 Dockerfile
+docs/rd/               R&D protocol, inventory template
+docs/decisions.md      decisions taken and open questions
+scripts/benchmark/     trial runner, summary, extraction accuracy
+```
+
+## What works
+
+| Spec item | Where |
+|---|---|
+| MON-01 URL validation, SSRF controls, robots.txt, source registry | `safety.py`, `robots.py`, `pipeline.register_source` |
+| MON-03 HTTP fetch: timeouts, conditional GET, bounded bytes/redirects, retries with jitter | `fetch.py` |
+| MON-04/05 pricing extraction (JSON-LD + card heuristics), normalization, evidence location, confidence | `extract/pricing.py`, `normalize.py` |
+| MON-06 immutable observations, normalized hash, content-addressed evidence | `pipeline._observe`, `evidence.py`, DB triggers |
+| MON-07 diff, classification, confirmation over consecutive checks | `diff.py`, `pipeline._evaluate` |
+| MON-08 once-per-watch delivery via outbox; failures are health status | `pipeline._deliver` |
+| Shared fetch per source/slot, leases, quota reservation, usage ledger | `scheduler.py`, `quota.py` |
+| Resource ledger, versioned rate card, equal-share cost allocation | `ledger.py` |
+
+## Run locally (Docker)
+
+```
+cp .env.example .env
+docker compose up -d postgres redis
+docker compose run --rm migrate
+docker compose up api worker beat fixtures
+```
+
+Set `COMI_ADMIN_TOKEN` in `.env` to use the research routes, e.g.
+
+```
+curl -X POST localhost:8000/v1/research/sources -H "x-admin-token: $TOKEN" \
+  -H 'content-type: application/json' -d '{"url": "https://vendor.example/pricing"}'
+curl -X POST localhost:8000/v1/research/sources/<id>/checks -H "x-admin-token: $TOKEN"
+```
+
+## Run tests (no Docker)
+
+Needs PostgreSQL 16 reachable at `COMI_DATABASE_URL` (a `comi_test` database).
+
+```
+python -m venv .venv && .venv/bin/pip install -e ".[dev]"
+COMI_DATABASE_URL=postgresql+psycopg://comi@localhost:5432/comi_test .venv/bin/pytest
+.venv/bin/python scripts/benchmark/extraction_accuracy.py tests/fixtures/sites/labels.json
+```
+
+Tests start the fixture server on 127.0.0.1 and allow-list only that host.
