@@ -1,0 +1,64 @@
+# Local development stack (spec Section 03, "Deployment strategy").
+name: comi
+
+x-python: &python
+  build:
+    context: .
+    dockerfile: infra/docker/python.Dockerfile
+  env_file: [.env]
+  environment:
+    COMI_DATABASE_URL: postgresql+psycopg://comi:comi@postgres:5432/comi
+    COMI_REDIS_URL: redis://redis:6379/0
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: comi
+      POSTGRES_PASSWORD: comi
+      POSTGRES_DB: comi
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U comi"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  migrate:
+    <<: *python
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
+  api:
+    <<: *python
+    command: ["uvicorn", "comi_api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["8000:8000"]
+
+  worker:
+    <<: *python
+    command: ["celery", "-A", "comi_worker.celery_app", "worker", "-Q", "http,scheduler", "-c", "4", "--loglevel", "INFO"]
+
+  beat:
+    <<: *python
+    command: ["celery", "-A", "comi_worker.celery_app", "beat", "--loglevel", "INFO"]
+
+  # Deterministic fixture server for local experiments and benchmarks.
+  fixtures:
+    <<: *python
+    depends_on: []
+    command: ["python", "-m", "comi_worker.fixture_server", "--host", "0.0.0.0", "--port", "8900"]
+    ports: ["8900:8900"]
+
+volumes:
+  pgdata:
