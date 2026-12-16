@@ -1,0 +1,34 @@
+{
+  "properties": {
+    "email": {
+      "format": "email",
+      "title": "Email",
+      "type": "string"
+    },
+    "password": {
+      "maxLength": 256,
+      "minLength": 12,
+      "title": "Password",
+      "type": "string"
+    },
+    "display_name": {
+      "anyOf": [
+        {
+          "maxLength": 200,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Display Name"
+    }
+  },
+  "required": [
+    "email",
+    "password"
+  ],
+  "title": "RegisterIn",
+  "type": "object"
+}

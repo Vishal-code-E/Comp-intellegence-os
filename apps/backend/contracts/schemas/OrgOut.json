@@ -1,0 +1,233 @@
+{
+  "$defs": {
+    "OrgLimits": {
+      "properties": {
+        "seats": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Seats"
+        },
+        "competitors": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Competitors"
+        },
+        "active_pages": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Active Pages"
+        },
+        "checks_per_cycle": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Checks Per Cycle"
+        },
+        "min_interval_seconds": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Min Interval Seconds"
+        },
+        "browser_seconds_per_cycle": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Browser Seconds Per Cycle"
+        }
+      },
+      "required": [
+        "seats",
+        "competitors",
+        "active_pages",
+        "checks_per_cycle",
+        "min_interval_seconds"
+      ],
+      "title": "OrgLimits",
+      "type": "object"
+    },
+    "OrgUsage": {
+      "properties": {
+        "seats_used": {
+          "title": "Seats Used",
+          "type": "integer"
+        },
+        "members": {
+          "title": "Members",
+          "type": "integer"
+        },
+        "pending_invites": {
+          "title": "Pending Invites",
+          "type": "integer"
+        },
+        "competitors": {
+          "title": "Competitors",
+          "type": "integer"
+        },
+        "active_pages": {
+          "title": "Active Pages",
+          "type": "integer"
+        },
+        "checks_used": {
+          "title": "Checks Used",
+          "type": "integer"
+        },
+        "period": {
+          "title": "Period",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seats_used",
+        "members",
+        "pending_invites",
+        "competitors",
+        "active_pages",
+        "checks_used",
+        "period"
+      ],
+      "title": "OrgUsage",
+      "type": "object"
+    },
+    "PlanOut": {
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "version",
+        "name"
+      ],
+      "title": "PlanOut",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "status": {
+      "title": "Status",
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "owner",
+        "admin",
+        "analyst",
+        "viewer"
+      ],
+      "title": "Role",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "plan": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlanOut"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "subscription_status": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Subscription Status"
+    },
+    "current_period_end": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Current Period End"
+    },
+    "limits": {
+      "$ref": "#/$defs/OrgLimits"
+    },
+    "usage": {
+      "$ref": "#/$defs/OrgUsage"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "status",
+    "role",
+    "created_at",
+    "plan",
+    "subscription_status",
+    "current_period_end",
+    "limits",
+    "usage"
+  ],
+  "title": "OrgOut",
+  "type": "object"
+}

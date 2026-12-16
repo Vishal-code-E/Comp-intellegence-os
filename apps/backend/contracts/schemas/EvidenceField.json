@@ -1,0 +1,79 @@
+{
+  "properties": {
+    "field_key": {
+      "title": "Field Key",
+      "type": "string"
+    },
+    "plan_name": {
+      "title": "Plan Name",
+      "type": "string"
+    },
+    "raw_value": {
+      "title": "Raw Value",
+      "type": "string"
+    },
+    "amount_minor": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Amount Minor"
+    },
+    "currency": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Currency"
+    },
+    "billing_period": {
+      "title": "Billing Period",
+      "type": "string"
+    },
+    "pricing_unit": {
+      "title": "Pricing Unit",
+      "type": "string"
+    },
+    "confidence": {
+      "title": "Confidence",
+      "type": "number"
+    },
+    "evidence_location": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Evidence Location"
+    },
+    "method": {
+      "title": "Method",
+      "type": "string"
+    }
+  },
+  "required": [
+    "field_key",
+    "plan_name",
+    "raw_value",
+    "amount_minor",
+    "currency",
+    "billing_period",
+    "pricing_unit",
+    "confidence",
+    "evidence_location",
+    "method"
+  ],
+  "title": "EvidenceField",
+  "type": "object"
+}

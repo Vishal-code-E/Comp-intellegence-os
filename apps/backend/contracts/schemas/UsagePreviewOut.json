@@ -1,0 +1,284 @@
+{
+  "$defs": {
+    "CycleOut": {
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "start": {
+          "format": "date-time",
+          "title": "Start",
+          "type": "string"
+        },
+        "end": {
+          "format": "date-time",
+          "title": "End",
+          "type": "string"
+        },
+        "days": {
+          "title": "Days",
+          "type": "number"
+        }
+      },
+      "required": [
+        "key",
+        "start",
+        "end",
+        "days"
+      ],
+      "title": "CycleOut",
+      "type": "object"
+    },
+    "IntervalViolation": {
+      "properties": {
+        "watch_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Watch Id"
+        },
+        "add_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Add Index"
+        },
+        "requested": {
+          "title": "Requested",
+          "type": "integer"
+        },
+        "minimum": {
+          "title": "Minimum",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "requested",
+        "minimum"
+      ],
+      "title": "IntervalViolation",
+      "type": "object"
+    },
+    "PageCheck": {
+      "properties": {
+        "limit": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Limit"
+        },
+        "current": {
+          "title": "Current",
+          "type": "integer"
+        },
+        "requested": {
+          "title": "Requested",
+          "type": "integer"
+        },
+        "fits": {
+          "title": "Fits",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "limit",
+        "current",
+        "requested",
+        "fits"
+      ],
+      "title": "PageCheck",
+      "type": "object"
+    },
+    "ProjectionOut": {
+      "properties": {
+        "active_pages": {
+          "title": "Active Pages",
+          "type": "integer"
+        },
+        "current_cycle_checks": {
+          "title": "Current Cycle Checks",
+          "type": "integer"
+        },
+        "next_cycle_checks": {
+          "title": "Next Cycle Checks",
+          "type": "integer"
+        },
+        "projected_checks": {
+          "title": "Projected Checks",
+          "type": "integer"
+        },
+        "remaining_cycle_checks": {
+          "title": "Remaining Cycle Checks",
+          "type": "integer"
+        },
+        "projected_exhaustion_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Projected Exhaustion At"
+        }
+      },
+      "required": [
+        "active_pages",
+        "current_cycle_checks",
+        "next_cycle_checks",
+        "projected_checks",
+        "remaining_cycle_checks",
+        "projected_exhaustion_at"
+      ],
+      "title": "ProjectionOut",
+      "type": "object"
+    },
+    "ShortfallOptions": {
+      "properties": {
+        "reduce_checks_by": {
+          "title": "Reduce Checks By",
+          "type": "integer"
+        },
+        "addon_code": {
+          "title": "Addon Code",
+          "type": "string"
+        },
+        "addon_packs_needed": {
+          "title": "Addon Packs Needed",
+          "type": "integer"
+        },
+        "addon_price_minor": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Addon Price Minor"
+        },
+        "max_new_watches_at_interval": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Max New Watches At Interval"
+        },
+        "min_interval_to_fit": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Min Interval To Fit"
+        }
+      },
+      "required": [
+        "reduce_checks_by",
+        "addon_code",
+        "addon_packs_needed",
+        "addon_price_minor",
+        "max_new_watches_at_interval",
+        "min_interval_to_fit"
+      ],
+      "title": "ShortfallOptions",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "cycle": {
+      "$ref": "#/$defs/CycleOut"
+    },
+    "next_cycle": {
+      "$ref": "#/$defs/CycleOut"
+    },
+    "allowance": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Allowance"
+    },
+    "current": {
+      "$ref": "#/$defs/ProjectionOut"
+    },
+    "proposed": {
+      "$ref": "#/$defs/ProjectionOut"
+    },
+    "shortfall": {
+      "title": "Shortfall",
+      "type": "integer"
+    },
+    "fits": {
+      "title": "Fits",
+      "type": "boolean"
+    },
+    "pages": {
+      "$ref": "#/$defs/PageCheck"
+    },
+    "interval_violations": {
+      "items": {
+        "$ref": "#/$defs/IntervalViolation"
+      },
+      "title": "Interval Violations",
+      "type": "array"
+    },
+    "options": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ShortfallOptions"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "cycle",
+    "next_cycle",
+    "allowance",
+    "current",
+    "proposed",
+    "shortfall",
+    "fits",
+    "pages",
+    "interval_violations",
+    "options"
+  ],
+  "title": "UsagePreviewOut",
+  "type": "object"
+}

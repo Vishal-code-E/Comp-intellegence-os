@@ -1,0 +1,36 @@
+{
+  "properties": {
+    "provider": {
+      "title": "Provider",
+      "type": "string"
+    },
+    "email": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Email"
+    },
+    "email_verified": {
+      "title": "Email Verified",
+      "type": "boolean"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "provider",
+    "email",
+    "email_verified",
+    "created_at"
+  ],
+  "title": "IdentityOut",
+  "type": "object"
+}

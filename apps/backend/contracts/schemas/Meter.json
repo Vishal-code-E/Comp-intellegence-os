@@ -1,0 +1,37 @@
+{
+  "properties": {
+    "limit": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Limit"
+    },
+    "used": {
+      "title": "Used",
+      "type": "integer"
+    },
+    "remaining": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Remaining"
+    }
+  },
+  "required": [
+    "limit",
+    "used",
+    "remaining"
+  ],
+  "title": "Meter",
+  "type": "object"
+}

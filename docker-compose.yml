@@ -3,10 +3,10 @@ name: comi
 
 x-python: &python
   build:
-    context: .
-    dockerfile: infra/docker/python.Dockerfile
+    context: apps/backend
+    dockerfile: Dockerfile
   env_file:
-    - path: .env
+    - path: apps/backend/.env
       required: false
   environment:
     COMI_DATABASE_URL: postgresql+psycopg://comi:comi@postgres:5432/comi

@@ -1,0 +1,63 @@
+{
+  "properties": {
+    "entitlement_id": {
+      "format": "uuid",
+      "title": "Entitlement Id",
+      "type": "string"
+    },
+    "code": {
+      "title": "Code",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "metric": {
+      "title": "Metric",
+      "type": "string"
+    },
+    "quantity": {
+      "title": "Quantity",
+      "type": "integer"
+    },
+    "total_units": {
+      "title": "Total Units",
+      "type": "integer"
+    },
+    "price_minor_each": {
+      "title": "Price Minor Each",
+      "type": "integer"
+    },
+    "effective_from": {
+      "format": "date-time",
+      "title": "Effective From",
+      "type": "string"
+    },
+    "effective_to": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Effective To"
+    }
+  },
+  "required": [
+    "entitlement_id",
+    "code",
+    "name",
+    "metric",
+    "quantity",
+    "total_units",
+    "price_minor_each",
+    "effective_from",
+    "effective_to"
+  ],
+  "title": "AddonHolding",
+  "type": "object"
+}

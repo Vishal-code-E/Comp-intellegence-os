@@ -1,0 +1,81 @@
+{
+  "description": "Effective limits: plan plus add-ons. None = no allowance.",
+  "properties": {
+    "seats": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Seats"
+    },
+    "competitors": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Competitors"
+    },
+    "active_pages": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Active Pages"
+    },
+    "checks_per_cycle": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Checks Per Cycle"
+    },
+    "min_interval_seconds": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Min Interval Seconds"
+    },
+    "browser_seconds_per_cycle": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Browser Seconds Per Cycle"
+    }
+  },
+  "required": [
+    "seats",
+    "competitors",
+    "active_pages",
+    "checks_per_cycle",
+    "min_interval_seconds",
+    "browser_seconds_per_cycle"
+  ],
+  "title": "Limits",
+  "type": "object"
+}

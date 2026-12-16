@@ -1,0 +1,116 @@
+{
+  "properties": {
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "competitor_id": {
+      "format": "uuid",
+      "title": "Competitor Id",
+      "type": "string"
+    },
+    "source_id": {
+      "format": "uuid",
+      "title": "Source Id",
+      "type": "string"
+    },
+    "url": {
+      "title": "Url",
+      "type": "string"
+    },
+    "render_profile": {
+      "title": "Render Profile",
+      "type": "string"
+    },
+    "interval_seconds": {
+      "title": "Interval Seconds",
+      "type": "integer"
+    },
+    "status": {
+      "enum": [
+        "baseline_pending",
+        "active",
+        "paused",
+        "blocked",
+        "stale",
+        "failed",
+        "quota_exhausted",
+        "archived"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "status_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Status Reason"
+    },
+    "next_due_at": {
+      "format": "date-time",
+      "title": "Next Due At",
+      "type": "string"
+    },
+    "last_checked_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Last Checked At"
+    },
+    "last_success_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Last Success At"
+    },
+    "source_policy_status": {
+      "title": "Source Policy Status",
+      "type": "string"
+    },
+    "source_health_status": {
+      "title": "Source Health Status",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "competitor_id",
+    "source_id",
+    "url",
+    "render_profile",
+    "interval_seconds",
+    "status",
+    "status_reason",
+    "next_due_at",
+    "last_checked_at",
+    "last_success_at",
+    "source_policy_status",
+    "source_health_status",
+    "created_at"
+  ],
+  "title": "WatchOut",
+  "type": "object"
+}

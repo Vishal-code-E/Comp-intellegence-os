@@ -1,0 +1,577 @@
+{
+  "$defs": {
+    "AddonHolding": {
+      "properties": {
+        "entitlement_id": {
+          "format": "uuid",
+          "title": "Entitlement Id",
+          "type": "string"
+        },
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "metric": {
+          "title": "Metric",
+          "type": "string"
+        },
+        "quantity": {
+          "title": "Quantity",
+          "type": "integer"
+        },
+        "total_units": {
+          "title": "Total Units",
+          "type": "integer"
+        },
+        "price_minor_each": {
+          "title": "Price Minor Each",
+          "type": "integer"
+        },
+        "effective_from": {
+          "format": "date-time",
+          "title": "Effective From",
+          "type": "string"
+        },
+        "effective_to": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Effective To"
+        }
+      },
+      "required": [
+        "entitlement_id",
+        "code",
+        "name",
+        "metric",
+        "quantity",
+        "total_units",
+        "price_minor_each",
+        "effective_from",
+        "effective_to"
+      ],
+      "title": "AddonHolding",
+      "type": "object"
+    },
+    "BillingInfo": {
+      "properties": {
+        "provider": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Provider"
+        },
+        "checkout_available": {
+          "title": "Checkout Available",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "provider",
+        "checkout_available"
+      ],
+      "title": "BillingInfo",
+      "type": "object"
+    },
+    "CycleOut": {
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "start": {
+          "format": "date-time",
+          "title": "Start",
+          "type": "string"
+        },
+        "end": {
+          "format": "date-time",
+          "title": "End",
+          "type": "string"
+        },
+        "days": {
+          "title": "Days",
+          "type": "number"
+        }
+      },
+      "required": [
+        "key",
+        "start",
+        "end",
+        "days"
+      ],
+      "title": "CycleOut",
+      "type": "object"
+    },
+    "DowngradeOutcomeOut": {
+      "properties": {
+        "selection_used": {
+          "title": "Selection Used",
+          "type": "boolean"
+        },
+        "keep_watch_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Keep Watch Ids",
+          "type": "array"
+        },
+        "pause_watch_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Pause Watch Ids",
+          "type": "array"
+        },
+        "slow_watches": {
+          "items": {
+            "$ref": "#/$defs/WatchSlowdown"
+          },
+          "title": "Slow Watches",
+          "type": "array"
+        },
+        "keep_member_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Keep Member Ids",
+          "type": "array"
+        },
+        "suspend_member_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Suspend Member Ids",
+          "type": "array"
+        },
+        "revoke_invite_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Revoke Invite Ids",
+          "type": "array"
+        },
+        "projected_checks": {
+          "title": "Projected Checks",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "selection_used",
+        "keep_watch_ids",
+        "pause_watch_ids",
+        "slow_watches",
+        "keep_member_ids",
+        "suspend_member_ids",
+        "revoke_invite_ids",
+        "projected_checks"
+      ],
+      "title": "DowngradeOutcomeOut",
+      "type": "object"
+    },
+    "Limits": {
+      "description": "Effective limits: plan plus add-ons. None = no allowance.",
+      "properties": {
+        "seats": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Seats"
+        },
+        "competitors": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Competitors"
+        },
+        "active_pages": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Active Pages"
+        },
+        "checks_per_cycle": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Checks Per Cycle"
+        },
+        "min_interval_seconds": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Min Interval Seconds"
+        },
+        "browser_seconds_per_cycle": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Browser Seconds Per Cycle"
+        }
+      },
+      "required": [
+        "seats",
+        "competitors",
+        "active_pages",
+        "checks_per_cycle",
+        "min_interval_seconds",
+        "browser_seconds_per_cycle"
+      ],
+      "title": "Limits",
+      "type": "object"
+    },
+    "PlanChangeOut": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "scheduled",
+            "applied",
+            "canceled"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "from_plan": {
+          "$ref": "#/$defs/PlanRef"
+        },
+        "to_plan": {
+          "$ref": "#/$defs/PlanRef"
+        },
+        "effective_at": {
+          "format": "date-time",
+          "title": "Effective At",
+          "type": "string"
+        },
+        "keep_watch_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Keep Watch Ids"
+        },
+        "keep_member_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Keep Member Ids"
+        },
+        "outcome": {
+          "$ref": "#/$defs/DowngradeOutcomeOut"
+        },
+        "rule": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rule"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "applied_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Applied At"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "from_plan",
+        "to_plan",
+        "effective_at",
+        "keep_watch_ids",
+        "keep_member_ids",
+        "outcome",
+        "rule",
+        "created_at",
+        "applied_at"
+      ],
+      "title": "PlanChangeOut",
+      "type": "object"
+    },
+    "PlanDetail": {
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "price_minor": {
+          "title": "Price Minor",
+          "type": "integer"
+        },
+        "currency": {
+          "title": "Currency",
+          "type": "string"
+        },
+        "seats": {
+          "title": "Seats",
+          "type": "integer"
+        },
+        "competitors": {
+          "title": "Competitors",
+          "type": "integer"
+        },
+        "active_pages": {
+          "title": "Active Pages",
+          "type": "integer"
+        },
+        "checks_per_cycle": {
+          "title": "Checks Per Cycle",
+          "type": "integer"
+        },
+        "min_interval_seconds": {
+          "title": "Min Interval Seconds",
+          "type": "integer"
+        },
+        "browser_seconds_per_cycle": {
+          "title": "Browser Seconds Per Cycle",
+          "type": "integer"
+        },
+        "history_days": {
+          "title": "History Days",
+          "type": "integer"
+        },
+        "weekly_digest": {
+          "title": "Weekly Digest",
+          "type": "boolean"
+        },
+        "csv_export": {
+          "title": "Csv Export",
+          "type": "boolean"
+        },
+        "white_label": {
+          "title": "White Label",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "version",
+        "name",
+        "price_minor",
+        "currency",
+        "seats",
+        "competitors",
+        "active_pages",
+        "checks_per_cycle",
+        "min_interval_seconds",
+        "browser_seconds_per_cycle",
+        "history_days",
+        "weekly_digest",
+        "csv_export",
+        "white_label"
+      ],
+      "title": "PlanDetail",
+      "type": "object"
+    },
+    "PlanRef": {
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "version",
+        "name"
+      ],
+      "title": "PlanRef",
+      "type": "object"
+    },
+    "WatchSlowdown": {
+      "properties": {
+        "watch_id": {
+          "format": "uuid",
+          "title": "Watch Id",
+          "type": "string"
+        },
+        "from_seconds": {
+          "title": "From Seconds",
+          "type": "integer"
+        },
+        "to_seconds": {
+          "title": "To Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "watch_id",
+        "from_seconds",
+        "to_seconds"
+      ],
+      "title": "WatchSlowdown",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "plan": {
+      "$ref": "#/$defs/PlanDetail"
+    },
+    "status": {
+      "title": "Status",
+      "type": "string"
+    },
+    "cycle": {
+      "$ref": "#/$defs/CycleOut"
+    },
+    "next_reset": {
+      "format": "date-time",
+      "title": "Next Reset",
+      "type": "string"
+    },
+    "grace_until": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Grace Until"
+    },
+    "addons": {
+      "items": {
+        "$ref": "#/$defs/AddonHolding"
+      },
+      "title": "Addons",
+      "type": "array"
+    },
+    "effective_limits": {
+      "$ref": "#/$defs/Limits"
+    },
+    "pending_change": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlanChangeOut"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "billing": {
+      "$ref": "#/$defs/BillingInfo"
+    }
+  },
+  "required": [
+    "plan",
+    "status",
+    "cycle",
+    "next_reset",
+    "grace_until",
+    "addons",
+    "effective_limits",
+    "pending_change",
+    "billing"
+  ],
+  "title": "SubscriptionOut",
+  "type": "object"
+}

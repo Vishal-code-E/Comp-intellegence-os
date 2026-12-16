@@ -1,0 +1,247 @@
+{
+  "$defs": {
+    "EvidenceField": {
+      "properties": {
+        "field_key": {
+          "title": "Field Key",
+          "type": "string"
+        },
+        "plan_name": {
+          "title": "Plan Name",
+          "type": "string"
+        },
+        "raw_value": {
+          "title": "Raw Value",
+          "type": "string"
+        },
+        "amount_minor": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Amount Minor"
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Currency"
+        },
+        "billing_period": {
+          "title": "Billing Period",
+          "type": "string"
+        },
+        "pricing_unit": {
+          "title": "Pricing Unit",
+          "type": "string"
+        },
+        "confidence": {
+          "title": "Confidence",
+          "type": "number"
+        },
+        "evidence_location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Evidence Location"
+        },
+        "method": {
+          "title": "Method",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field_key",
+        "plan_name",
+        "raw_value",
+        "amount_minor",
+        "currency",
+        "billing_period",
+        "pricing_unit",
+        "confidence",
+        "evidence_location",
+        "method"
+      ],
+      "title": "EvidenceField",
+      "type": "object"
+    },
+    "EvidenceSide": {
+      "properties": {
+        "observation_id": {
+          "format": "uuid",
+          "title": "Observation Id",
+          "type": "string"
+        },
+        "captured_at": {
+          "format": "date-time",
+          "title": "Captured At",
+          "type": "string"
+        },
+        "parser_version": {
+          "title": "Parser Version",
+          "type": "string"
+        },
+        "evidence_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Evidence Ref"
+        },
+        "field": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceField"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "observation_id",
+        "captured_at",
+        "parser_version",
+        "evidence_ref",
+        "field"
+      ],
+      "title": "EvidenceSide",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "event_id": {
+      "format": "uuid",
+      "title": "Event Id",
+      "type": "string"
+    },
+    "watch_id": {
+      "format": "uuid",
+      "title": "Watch Id",
+      "type": "string"
+    },
+    "competitor_id": {
+      "format": "uuid",
+      "title": "Competitor Id",
+      "type": "string"
+    },
+    "competitor_name": {
+      "title": "Competitor Name",
+      "type": "string"
+    },
+    "source_url": {
+      "title": "Source Url",
+      "type": "string"
+    },
+    "event_type": {
+      "enum": [
+        "price_increase",
+        "price_decrease",
+        "plan_added",
+        "plan_removed",
+        "packaging_change",
+        "feature_change",
+        "trial_change",
+        "release"
+      ],
+      "title": "Event Type",
+      "type": "string"
+    },
+    "field_key": {
+      "title": "Field Key",
+      "type": "string"
+    },
+    "old_value": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Old Value"
+    },
+    "new_value": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "New Value"
+    },
+    "confidence": {
+      "title": "Confidence",
+      "type": "number"
+    },
+    "first_seen_at": {
+      "format": "date-time",
+      "title": "First Seen At",
+      "type": "string"
+    },
+    "confirmed_at": {
+      "format": "date-time",
+      "title": "Confirmed At",
+      "type": "string"
+    },
+    "confirmations": {
+      "title": "Confirmations",
+      "type": "integer"
+    },
+    "before": {
+      "$ref": "#/$defs/EvidenceSide"
+    },
+    "after": {
+      "$ref": "#/$defs/EvidenceSide"
+    }
+  },
+  "required": [
+    "id",
+    "event_id",
+    "watch_id",
+    "competitor_id",
+    "competitor_name",
+    "source_url",
+    "event_type",
+    "field_key",
+    "old_value",
+    "new_value",
+    "confidence",
+    "first_seen_at",
+    "confirmed_at",
+    "confirmations",
+    "before",
+    "after"
+  ],
+  "title": "FeedEventDetail",
+  "type": "object"
+}

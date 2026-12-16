@@ -1,0 +1,30 @@
+{
+  "properties": {
+    "key": {
+      "title": "Key",
+      "type": "string"
+    },
+    "start": {
+      "format": "date-time",
+      "title": "Start",
+      "type": "string"
+    },
+    "end": {
+      "format": "date-time",
+      "title": "End",
+      "type": "string"
+    },
+    "days": {
+      "title": "Days",
+      "type": "number"
+    }
+  },
+  "required": [
+    "key",
+    "start",
+    "end",
+    "days"
+  ],
+  "title": "CycleOut",
+  "type": "object"
+}

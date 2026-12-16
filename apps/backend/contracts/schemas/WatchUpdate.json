@@ -1,0 +1,37 @@
+{
+  "properties": {
+    "interval_seconds": {
+      "anyOf": [
+        {
+          "maximum": 2592000,
+          "minimum": 3600,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Interval Seconds"
+    },
+    "status": {
+      "anyOf": [
+        {
+          "enum": [
+            "active",
+            "paused",
+            "archived"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Status"
+    }
+  },
+  "title": "WatchUpdate",
+  "type": "object"
+}

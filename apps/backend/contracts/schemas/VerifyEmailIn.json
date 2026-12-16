@@ -1,0 +1,15 @@
+{
+  "properties": {
+    "token": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Token",
+      "type": "string"
+    }
+  },
+  "required": [
+    "token"
+  ],
+  "title": "VerifyEmailIn",
+  "type": "object"
+}

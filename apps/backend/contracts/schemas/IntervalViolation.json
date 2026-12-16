@@ -1,0 +1,43 @@
+{
+  "properties": {
+    "watch_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Watch Id"
+    },
+    "add_index": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Add Index"
+    },
+    "requested": {
+      "title": "Requested",
+      "type": "integer"
+    },
+    "minimum": {
+      "title": "Minimum",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "requested",
+    "minimum"
+  ],
+  "title": "IntervalViolation",
+  "type": "object"
+}

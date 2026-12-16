@@ -1,0 +1,43 @@
+{
+  "properties": {
+    "code": {
+      "title": "Code",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "integer"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "metric": {
+      "title": "Metric",
+      "type": "string"
+    },
+    "units": {
+      "title": "Units",
+      "type": "integer"
+    },
+    "price_minor": {
+      "title": "Price Minor",
+      "type": "integer"
+    },
+    "currency": {
+      "title": "Currency",
+      "type": "string"
+    }
+  },
+  "required": [
+    "code",
+    "version",
+    "name",
+    "metric",
+    "units",
+    "price_minor",
+    "currency"
+  ],
+  "title": "AddonDetail",
+  "type": "object"
+}

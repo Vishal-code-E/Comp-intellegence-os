@@ -1,0 +1,140 @@
+{
+  "$defs": {
+    "IdentityOut": {
+      "properties": {
+        "provider": {
+          "title": "Provider",
+          "type": "string"
+        },
+        "email": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Email"
+        },
+        "email_verified": {
+          "title": "Email Verified",
+          "type": "boolean"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "email",
+        "email_verified",
+        "created_at"
+      ],
+      "title": "IdentityOut",
+      "type": "object"
+    },
+    "MembershipSummary": {
+      "properties": {
+        "org_id": {
+          "format": "uuid",
+          "title": "Org Id",
+          "type": "string"
+        },
+        "org_name": {
+          "title": "Org Name",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "owner",
+            "admin",
+            "analyst",
+            "viewer"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "status": {
+          "default": "active",
+          "enum": [
+            "active",
+            "suspended",
+            "removed"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "org_id",
+        "org_name",
+        "role"
+      ],
+      "title": "MembershipSummary",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "email": {
+      "title": "Email",
+      "type": "string"
+    },
+    "display_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Display Name"
+    },
+    "email_verified": {
+      "title": "Email Verified",
+      "type": "boolean"
+    },
+    "has_password": {
+      "title": "Has Password",
+      "type": "boolean"
+    },
+    "identities": {
+      "items": {
+        "$ref": "#/$defs/IdentityOut"
+      },
+      "title": "Identities",
+      "type": "array"
+    },
+    "memberships": {
+      "items": {
+        "$ref": "#/$defs/MembershipSummary"
+      },
+      "title": "Memberships",
+      "type": "array"
+    },
+    "csrf_token": {
+      "title": "Csrf Token",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "email",
+    "display_name",
+    "email_verified",
+    "has_password",
+    "identities",
+    "memberships",
+    "csrf_token"
+  ],
+  "title": "MeOut",
+  "type": "object"
+}

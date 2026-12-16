@@ -1,0 +1,83 @@
+{
+  "properties": {
+    "code": {
+      "title": "Code",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "integer"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "price_minor": {
+      "title": "Price Minor",
+      "type": "integer"
+    },
+    "currency": {
+      "title": "Currency",
+      "type": "string"
+    },
+    "seats": {
+      "title": "Seats",
+      "type": "integer"
+    },
+    "competitors": {
+      "title": "Competitors",
+      "type": "integer"
+    },
+    "active_pages": {
+      "title": "Active Pages",
+      "type": "integer"
+    },
+    "checks_per_cycle": {
+      "title": "Checks Per Cycle",
+      "type": "integer"
+    },
+    "min_interval_seconds": {
+      "title": "Min Interval Seconds",
+      "type": "integer"
+    },
+    "browser_seconds_per_cycle": {
+      "title": "Browser Seconds Per Cycle",
+      "type": "integer"
+    },
+    "history_days": {
+      "title": "History Days",
+      "type": "integer"
+    },
+    "weekly_digest": {
+      "title": "Weekly Digest",
+      "type": "boolean"
+    },
+    "csv_export": {
+      "title": "Csv Export",
+      "type": "boolean"
+    },
+    "white_label": {
+      "title": "White Label",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "code",
+    "version",
+    "name",
+    "price_minor",
+    "currency",
+    "seats",
+    "competitors",
+    "active_pages",
+    "checks_per_cycle",
+    "min_interval_seconds",
+    "browser_seconds_per_cycle",
+    "history_days",
+    "weekly_digest",
+    "csv_export",
+    "white_label"
+  ],
+  "title": "PlanDetail",
+  "type": "object"
+}

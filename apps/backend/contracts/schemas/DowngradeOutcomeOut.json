@@ -1,0 +1,97 @@
+{
+  "$defs": {
+    "WatchSlowdown": {
+      "properties": {
+        "watch_id": {
+          "format": "uuid",
+          "title": "Watch Id",
+          "type": "string"
+        },
+        "from_seconds": {
+          "title": "From Seconds",
+          "type": "integer"
+        },
+        "to_seconds": {
+          "title": "To Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "watch_id",
+        "from_seconds",
+        "to_seconds"
+      ],
+      "title": "WatchSlowdown",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "selection_used": {
+      "title": "Selection Used",
+      "type": "boolean"
+    },
+    "keep_watch_ids": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "title": "Keep Watch Ids",
+      "type": "array"
+    },
+    "pause_watch_ids": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "title": "Pause Watch Ids",
+      "type": "array"
+    },
+    "slow_watches": {
+      "items": {
+        "$ref": "#/$defs/WatchSlowdown"
+      },
+      "title": "Slow Watches",
+      "type": "array"
+    },
+    "keep_member_ids": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "title": "Keep Member Ids",
+      "type": "array"
+    },
+    "suspend_member_ids": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "title": "Suspend Member Ids",
+      "type": "array"
+    },
+    "revoke_invite_ids": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "title": "Revoke Invite Ids",
+      "type": "array"
+    },
+    "projected_checks": {
+      "title": "Projected Checks",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "selection_used",
+    "keep_watch_ids",
+    "pause_watch_ids",
+    "slow_watches",
+    "keep_member_ids",
+    "suspend_member_ids",
+    "revoke_invite_ids",
+    "projected_checks"
+  ],
+  "title": "DowngradeOutcomeOut",
+  "type": "object"
+}

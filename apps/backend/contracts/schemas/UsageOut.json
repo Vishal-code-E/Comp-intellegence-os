@@ -1,0 +1,261 @@
+{
+  "$defs": {
+    "ChecksMeter": {
+      "properties": {
+        "limit": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Limit"
+        },
+        "committed": {
+          "title": "Committed",
+          "type": "integer"
+        },
+        "reserved": {
+          "title": "Reserved",
+          "type": "integer"
+        },
+        "used": {
+          "title": "Used",
+          "type": "integer"
+        },
+        "remaining": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Remaining"
+        },
+        "percent_used": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Percent Used"
+        },
+        "projected_cycle_checks": {
+          "title": "Projected Cycle Checks",
+          "type": "integer"
+        },
+        "projected_cycle_total": {
+          "title": "Projected Cycle Total",
+          "type": "integer"
+        },
+        "projected_exhaustion_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Projected Exhaustion At"
+        },
+        "alerts_sent": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Alerts Sent",
+          "type": "array"
+        }
+      },
+      "required": [
+        "limit",
+        "committed",
+        "reserved",
+        "used",
+        "remaining",
+        "percent_used",
+        "projected_cycle_checks",
+        "projected_cycle_total",
+        "projected_exhaustion_at",
+        "alerts_sent"
+      ],
+      "title": "ChecksMeter",
+      "type": "object"
+    },
+    "CycleOut": {
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "start": {
+          "format": "date-time",
+          "title": "Start",
+          "type": "string"
+        },
+        "end": {
+          "format": "date-time",
+          "title": "End",
+          "type": "string"
+        },
+        "days": {
+          "title": "Days",
+          "type": "number"
+        }
+      },
+      "required": [
+        "key",
+        "start",
+        "end",
+        "days"
+      ],
+      "title": "CycleOut",
+      "type": "object"
+    },
+    "Meter": {
+      "properties": {
+        "limit": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Limit"
+        },
+        "used": {
+          "title": "Used",
+          "type": "integer"
+        },
+        "remaining": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Remaining"
+        }
+      },
+      "required": [
+        "limit",
+        "used",
+        "remaining"
+      ],
+      "title": "Meter",
+      "type": "object"
+    },
+    "SeatMeter": {
+      "properties": {
+        "limit": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Limit"
+        },
+        "used": {
+          "title": "Used",
+          "type": "integer"
+        },
+        "remaining": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Remaining"
+        },
+        "members": {
+          "title": "Members",
+          "type": "integer"
+        },
+        "pending_invites": {
+          "title": "Pending Invites",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "limit",
+        "used",
+        "remaining",
+        "members",
+        "pending_invites"
+      ],
+      "title": "SeatMeter",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "cycle": {
+      "$ref": "#/$defs/CycleOut"
+    },
+    "next_reset": {
+      "format": "date-time",
+      "title": "Next Reset",
+      "type": "string"
+    },
+    "subscription_status": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Subscription Status"
+    },
+    "quota_exhausted": {
+      "title": "Quota Exhausted",
+      "type": "boolean"
+    },
+    "seats": {
+      "$ref": "#/$defs/SeatMeter"
+    },
+    "active_pages": {
+      "$ref": "#/$defs/Meter"
+    },
+    "competitors": {
+      "$ref": "#/$defs/Meter"
+    },
+    "checks": {
+      "$ref": "#/$defs/ChecksMeter"
+    },
+    "browser_seconds": {
+      "$ref": "#/$defs/Meter"
+    }
+  },
+  "required": [
+    "cycle",
+    "next_reset",
+    "subscription_status",
+    "quota_exhausted",
+    "seats",
+    "active_pages",
+    "competitors",
+    "checks",
+    "browser_seconds"
+  ],
+  "title": "UsageOut",
+  "type": "object"
+}

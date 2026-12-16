@@ -1,0 +1,25 @@
+{
+  "properties": {
+    "provider": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Provider"
+    },
+    "checkout_available": {
+      "title": "Checkout Available",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "provider",
+    "checkout_available"
+  ],
+  "title": "BillingInfo",
+  "type": "object"
+}

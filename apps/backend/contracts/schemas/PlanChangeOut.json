@@ -1,0 +1,228 @@
+{
+  "$defs": {
+    "DowngradeOutcomeOut": {
+      "properties": {
+        "selection_used": {
+          "title": "Selection Used",
+          "type": "boolean"
+        },
+        "keep_watch_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Keep Watch Ids",
+          "type": "array"
+        },
+        "pause_watch_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Pause Watch Ids",
+          "type": "array"
+        },
+        "slow_watches": {
+          "items": {
+            "$ref": "#/$defs/WatchSlowdown"
+          },
+          "title": "Slow Watches",
+          "type": "array"
+        },
+        "keep_member_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Keep Member Ids",
+          "type": "array"
+        },
+        "suspend_member_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Suspend Member Ids",
+          "type": "array"
+        },
+        "revoke_invite_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Revoke Invite Ids",
+          "type": "array"
+        },
+        "projected_checks": {
+          "title": "Projected Checks",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "selection_used",
+        "keep_watch_ids",
+        "pause_watch_ids",
+        "slow_watches",
+        "keep_member_ids",
+        "suspend_member_ids",
+        "revoke_invite_ids",
+        "projected_checks"
+      ],
+      "title": "DowngradeOutcomeOut",
+      "type": "object"
+    },
+    "PlanRef": {
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "version",
+        "name"
+      ],
+      "title": "PlanRef",
+      "type": "object"
+    },
+    "WatchSlowdown": {
+      "properties": {
+        "watch_id": {
+          "format": "uuid",
+          "title": "Watch Id",
+          "type": "string"
+        },
+        "from_seconds": {
+          "title": "From Seconds",
+          "type": "integer"
+        },
+        "to_seconds": {
+          "title": "To Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "watch_id",
+        "from_seconds",
+        "to_seconds"
+      ],
+      "title": "WatchSlowdown",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "scheduled",
+        "applied",
+        "canceled"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "from_plan": {
+      "$ref": "#/$defs/PlanRef"
+    },
+    "to_plan": {
+      "$ref": "#/$defs/PlanRef"
+    },
+    "effective_at": {
+      "format": "date-time",
+      "title": "Effective At",
+      "type": "string"
+    },
+    "keep_watch_ids": {
+      "anyOf": [
+        {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Keep Watch Ids"
+    },
+    "keep_member_ids": {
+      "anyOf": [
+        {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Keep Member Ids"
+    },
+    "outcome": {
+      "$ref": "#/$defs/DowngradeOutcomeOut"
+    },
+    "rule": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Rule"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "applied_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Applied At"
+    }
+  },
+  "required": [
+    "id",
+    "status",
+    "from_plan",
+    "to_plan",
+    "effective_at",
+    "keep_watch_ids",
+    "keep_member_ids",
+    "outcome",
+    "rule",
+    "created_at",
+    "applied_at"
+  ],
+  "title": "PlanChangeOut",
+  "type": "object"
+}

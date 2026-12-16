@@ -1,0 +1,39 @@
+{
+  "properties": {
+    "status": {
+      "anyOf": [
+        {
+          "enum": [
+            "active",
+            "suspended"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Status"
+    },
+    "role": {
+      "anyOf": [
+        {
+          "enum": [
+            "admin",
+            "analyst",
+            "viewer"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Role"
+    }
+  },
+  "title": "MemberUpdate",
+  "type": "object"
+}

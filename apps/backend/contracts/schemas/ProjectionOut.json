@@ -1,0 +1,46 @@
+{
+  "properties": {
+    "active_pages": {
+      "title": "Active Pages",
+      "type": "integer"
+    },
+    "current_cycle_checks": {
+      "title": "Current Cycle Checks",
+      "type": "integer"
+    },
+    "next_cycle_checks": {
+      "title": "Next Cycle Checks",
+      "type": "integer"
+    },
+    "projected_checks": {
+      "title": "Projected Checks",
+      "type": "integer"
+    },
+    "remaining_cycle_checks": {
+      "title": "Remaining Cycle Checks",
+      "type": "integer"
+    },
+    "projected_exhaustion_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Projected Exhaustion At"
+    }
+  },
+  "required": [
+    "active_pages",
+    "current_cycle_checks",
+    "next_cycle_checks",
+    "projected_checks",
+    "remaining_cycle_checks",
+    "projected_exhaustion_at"
+  ],
+  "title": "ProjectionOut",
+  "type": "object"
+}

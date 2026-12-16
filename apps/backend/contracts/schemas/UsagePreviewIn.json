@@ -1,0 +1,90 @@
+{
+  "$defs": {
+    "ProposedWatch": {
+      "properties": {
+        "interval_seconds": {
+          "maximum": 2592000,
+          "minimum": 3600,
+          "title": "Interval Seconds",
+          "type": "integer"
+        },
+        "count": {
+          "default": 1,
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "interval_seconds"
+      ],
+      "title": "ProposedWatch",
+      "type": "object"
+    },
+    "WatchScheduleChange": {
+      "properties": {
+        "watch_id": {
+          "format": "uuid",
+          "title": "Watch Id",
+          "type": "string"
+        },
+        "interval_seconds": {
+          "anyOf": [
+            {
+              "maximum": 2592000,
+              "minimum": 3600,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Interval Seconds"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "active",
+                "paused"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        }
+      },
+      "required": [
+        "watch_id"
+      ],
+      "title": "WatchScheduleChange",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "add": {
+      "items": {
+        "$ref": "#/$defs/ProposedWatch"
+      },
+      "maxItems": 50,
+      "title": "Add",
+      "type": "array"
+    },
+    "changes": {
+      "items": {
+        "$ref": "#/$defs/WatchScheduleChange"
+      },
+      "maxItems": 500,
+      "title": "Changes",
+      "type": "array"
+    }
+  },
+  "title": "UsagePreviewIn",
+  "type": "object"
+}

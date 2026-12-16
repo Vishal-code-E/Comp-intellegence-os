@@ -1,0 +1,15 @@
+{
+  "properties": {
+    "token": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Token",
+      "type": "string"
+    }
+  },
+  "required": [
+    "token"
+  ],
+  "title": "InviteAccept",
+  "type": "object"
+}

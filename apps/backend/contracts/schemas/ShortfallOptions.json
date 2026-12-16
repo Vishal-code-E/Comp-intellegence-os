@@ -1,0 +1,59 @@
+{
+  "properties": {
+    "reduce_checks_by": {
+      "title": "Reduce Checks By",
+      "type": "integer"
+    },
+    "addon_code": {
+      "title": "Addon Code",
+      "type": "string"
+    },
+    "addon_packs_needed": {
+      "title": "Addon Packs Needed",
+      "type": "integer"
+    },
+    "addon_price_minor": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Addon Price Minor"
+    },
+    "max_new_watches_at_interval": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Max New Watches At Interval"
+    },
+    "min_interval_to_fit": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Min Interval To Fit"
+    }
+  },
+  "required": [
+    "reduce_checks_by",
+    "addon_code",
+    "addon_packs_needed",
+    "addon_price_minor",
+    "max_new_watches_at_interval",
+    "min_interval_to_fit"
+  ],
+  "title": "ShortfallOptions",
+  "type": "object"
+}

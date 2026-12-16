@@ -1,0 +1,24 @@
+{
+  "properties": {
+    "watch_id": {
+      "format": "uuid",
+      "title": "Watch Id",
+      "type": "string"
+    },
+    "from_seconds": {
+      "title": "From Seconds",
+      "type": "integer"
+    },
+    "to_seconds": {
+      "title": "To Seconds",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "watch_id",
+    "from_seconds",
+    "to_seconds"
+  ],
+  "title": "WatchSlowdown",
+  "type": "object"
+}

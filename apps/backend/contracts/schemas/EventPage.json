@@ -1,0 +1,135 @@
+{
+  "$defs": {
+    "FeedEvent": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "event_id": {
+          "format": "uuid",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "watch_id": {
+          "format": "uuid",
+          "title": "Watch Id",
+          "type": "string"
+        },
+        "competitor_id": {
+          "format": "uuid",
+          "title": "Competitor Id",
+          "type": "string"
+        },
+        "competitor_name": {
+          "title": "Competitor Name",
+          "type": "string"
+        },
+        "source_url": {
+          "title": "Source Url",
+          "type": "string"
+        },
+        "event_type": {
+          "enum": [
+            "price_increase",
+            "price_decrease",
+            "plan_added",
+            "plan_removed",
+            "packaging_change",
+            "feature_change",
+            "trial_change",
+            "release"
+          ],
+          "title": "Event Type",
+          "type": "string"
+        },
+        "field_key": {
+          "title": "Field Key",
+          "type": "string"
+        },
+        "old_value": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Old Value"
+        },
+        "new_value": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "New Value"
+        },
+        "confidence": {
+          "title": "Confidence",
+          "type": "number"
+        },
+        "first_seen_at": {
+          "format": "date-time",
+          "title": "First Seen At",
+          "type": "string"
+        },
+        "confirmed_at": {
+          "format": "date-time",
+          "title": "Confirmed At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "event_id",
+        "watch_id",
+        "competitor_id",
+        "competitor_name",
+        "source_url",
+        "event_type",
+        "field_key",
+        "old_value",
+        "new_value",
+        "confidence",
+        "first_seen_at",
+        "confirmed_at"
+      ],
+      "title": "FeedEvent",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/FeedEvent"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "next_cursor": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Next Cursor"
+    }
+  },
+  "required": [
+    "items",
+    "next_cursor"
+  ],
+  "title": "EventPage",
+  "type": "object"
+}

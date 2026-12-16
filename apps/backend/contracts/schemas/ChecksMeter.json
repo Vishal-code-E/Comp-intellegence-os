@@ -1,0 +1,90 @@
+{
+  "properties": {
+    "limit": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Limit"
+    },
+    "committed": {
+      "title": "Committed",
+      "type": "integer"
+    },
+    "reserved": {
+      "title": "Reserved",
+      "type": "integer"
+    },
+    "used": {
+      "title": "Used",
+      "type": "integer"
+    },
+    "remaining": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Remaining"
+    },
+    "percent_used": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Percent Used"
+    },
+    "projected_cycle_checks": {
+      "title": "Projected Cycle Checks",
+      "type": "integer"
+    },
+    "projected_cycle_total": {
+      "title": "Projected Cycle Total",
+      "type": "integer"
+    },
+    "projected_exhaustion_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Projected Exhaustion At"
+    },
+    "alerts_sent": {
+      "items": {
+        "type": "integer"
+      },
+      "title": "Alerts Sent",
+      "type": "array"
+    }
+  },
+  "required": [
+    "limit",
+    "committed",
+    "reserved",
+    "used",
+    "remaining",
+    "percent_used",
+    "projected_cycle_checks",
+    "projected_cycle_total",
+    "projected_exhaustion_at",
+    "alerts_sent"
+  ],
+  "title": "ChecksMeter",
+  "type": "object"
+}

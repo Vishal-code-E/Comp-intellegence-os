@@ -1,0 +1,44 @@
+{
+  "properties": {
+    "watch_id": {
+      "format": "uuid",
+      "title": "Watch Id",
+      "type": "string"
+    },
+    "interval_seconds": {
+      "anyOf": [
+        {
+          "maximum": 2592000,
+          "minimum": 3600,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Interval Seconds"
+    },
+    "status": {
+      "anyOf": [
+        {
+          "enum": [
+            "active",
+            "paused"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Status"
+    }
+  },
+  "required": [
+    "watch_id"
+  ],
+  "title": "WatchScheduleChange",
+  "type": "object"
+}

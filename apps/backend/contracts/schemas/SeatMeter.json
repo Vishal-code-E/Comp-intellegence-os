@@ -1,0 +1,47 @@
+{
+  "properties": {
+    "limit": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Limit"
+    },
+    "used": {
+      "title": "Used",
+      "type": "integer"
+    },
+    "remaining": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Remaining"
+    },
+    "members": {
+      "title": "Members",
+      "type": "integer"
+    },
+    "pending_invites": {
+      "title": "Pending Invites",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "limit",
+    "used",
+    "remaining",
+    "members",
+    "pending_invites"
+  ],
+  "title": "SeatMeter",
+  "type": "object"
+}

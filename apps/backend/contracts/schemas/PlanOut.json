@@ -1,0 +1,23 @@
+{
+  "properties": {
+    "code": {
+      "title": "Code",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "integer"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    }
+  },
+  "required": [
+    "code",
+    "version",
+    "name"
+  ],
+  "title": "PlanOut",
+  "type": "object"
+}

@@ -1,0 +1,13 @@
+{
+  "properties": {
+    "checkout_url": {
+      "title": "Checkout Url",
+      "type": "string"
+    }
+  },
+  "required": [
+    "checkout_url"
+  ],
+  "title": "CheckoutOut",
+  "type": "object"
+}

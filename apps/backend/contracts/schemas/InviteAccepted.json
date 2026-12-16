@@ -1,0 +1,25 @@
+{
+  "properties": {
+    "org_id": {
+      "format": "uuid",
+      "title": "Org Id",
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "owner",
+        "admin",
+        "analyst",
+        "viewer"
+      ],
+      "title": "Role",
+      "type": "string"
+    }
+  },
+  "required": [
+    "org_id",
+    "role"
+  ],
+  "title": "InviteAccepted",
+  "type": "object"
+}

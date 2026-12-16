@@ -1,0 +1,35 @@
+{
+  "properties": {
+    "limit": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Limit"
+    },
+    "current": {
+      "title": "Current",
+      "type": "integer"
+    },
+    "requested": {
+      "title": "Requested",
+      "type": "integer"
+    },
+    "fits": {
+      "title": "Fits",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "limit",
+    "current",
+    "requested",
+    "fits"
+  ],
+  "title": "PageCheck",
+  "type": "object"
+}

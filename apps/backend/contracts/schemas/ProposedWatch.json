@@ -1,0 +1,22 @@
+{
+  "properties": {
+    "interval_seconds": {
+      "maximum": 2592000,
+      "minimum": 3600,
+      "title": "Interval Seconds",
+      "type": "integer"
+    },
+    "count": {
+      "default": 1,
+      "maximum": 1000,
+      "minimum": 1,
+      "title": "Count",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "interval_seconds"
+  ],
+  "title": "ProposedWatch",
+  "type": "object"
+}

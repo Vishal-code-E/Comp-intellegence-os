@@ -1,0 +1,267 @@
+{
+  "$defs": {
+    "DowngradeOutcomeOut": {
+      "properties": {
+        "selection_used": {
+          "title": "Selection Used",
+          "type": "boolean"
+        },
+        "keep_watch_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Keep Watch Ids",
+          "type": "array"
+        },
+        "pause_watch_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Pause Watch Ids",
+          "type": "array"
+        },
+        "slow_watches": {
+          "items": {
+            "$ref": "#/$defs/WatchSlowdown"
+          },
+          "title": "Slow Watches",
+          "type": "array"
+        },
+        "keep_member_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Keep Member Ids",
+          "type": "array"
+        },
+        "suspend_member_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Suspend Member Ids",
+          "type": "array"
+        },
+        "revoke_invite_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Revoke Invite Ids",
+          "type": "array"
+        },
+        "projected_checks": {
+          "title": "Projected Checks",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "selection_used",
+        "keep_watch_ids",
+        "pause_watch_ids",
+        "slow_watches",
+        "keep_member_ids",
+        "suspend_member_ids",
+        "revoke_invite_ids",
+        "projected_checks"
+      ],
+      "title": "DowngradeOutcomeOut",
+      "type": "object"
+    },
+    "Limits": {
+      "description": "Effective limits: plan plus add-ons. None = no allowance.",
+      "properties": {
+        "seats": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Seats"
+        },
+        "competitors": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Competitors"
+        },
+        "active_pages": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Active Pages"
+        },
+        "checks_per_cycle": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Checks Per Cycle"
+        },
+        "min_interval_seconds": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Min Interval Seconds"
+        },
+        "browser_seconds_per_cycle": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Browser Seconds Per Cycle"
+        }
+      },
+      "required": [
+        "seats",
+        "competitors",
+        "active_pages",
+        "checks_per_cycle",
+        "min_interval_seconds",
+        "browser_seconds_per_cycle"
+      ],
+      "title": "Limits",
+      "type": "object"
+    },
+    "PlanRef": {
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "version",
+        "name"
+      ],
+      "title": "PlanRef",
+      "type": "object"
+    },
+    "WatchSlowdown": {
+      "properties": {
+        "watch_id": {
+          "format": "uuid",
+          "title": "Watch Id",
+          "type": "string"
+        },
+        "from_seconds": {
+          "title": "From Seconds",
+          "type": "integer"
+        },
+        "to_seconds": {
+          "title": "To Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "watch_id",
+        "from_seconds",
+        "to_seconds"
+      ],
+      "title": "WatchSlowdown",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "kind": {
+      "enum": [
+        "downgrade",
+        "upgrade"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "from_plan": {
+      "$ref": "#/$defs/PlanRef"
+    },
+    "to_plan": {
+      "$ref": "#/$defs/PlanRef"
+    },
+    "effective_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Effective At"
+    },
+    "limits": {
+      "$ref": "#/$defs/Limits"
+    },
+    "outcome": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DowngradeOutcomeOut"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "rule": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Rule",
+      "type": "array"
+    },
+    "grace_days": {
+      "title": "Grace Days",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "kind",
+    "from_plan",
+    "to_plan",
+    "effective_at",
+    "limits",
+    "outcome",
+    "rule",
+    "grace_days"
+  ],
+  "title": "PlanChangePreviewOut",
+  "type": "object"
+}

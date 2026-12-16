@@ -1,0 +1,47 @@
+{
+  "properties": {
+    "competitor_id": {
+      "format": "uuid",
+      "title": "Competitor Id",
+      "type": "string"
+    },
+    "url": {
+      "maxLength": 2048,
+      "minLength": 1,
+      "title": "Url",
+      "type": "string"
+    },
+    "locale": {
+      "default": "",
+      "maxLength": 20,
+      "title": "Locale",
+      "type": "string"
+    },
+    "region": {
+      "default": "",
+      "maxLength": 20,
+      "title": "Region",
+      "type": "string"
+    },
+    "interval_seconds": {
+      "anyOf": [
+        {
+          "maximum": 2592000,
+          "minimum": 3600,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Interval Seconds"
+    }
+  },
+  "required": [
+    "competitor_id",
+    "url"
+  ],
+  "title": "WatchCreate",
+  "type": "object"
+}

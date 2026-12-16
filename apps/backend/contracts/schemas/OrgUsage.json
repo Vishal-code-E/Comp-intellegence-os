@@ -1,0 +1,43 @@
+{
+  "properties": {
+    "seats_used": {
+      "title": "Seats Used",
+      "type": "integer"
+    },
+    "members": {
+      "title": "Members",
+      "type": "integer"
+    },
+    "pending_invites": {
+      "title": "Pending Invites",
+      "type": "integer"
+    },
+    "competitors": {
+      "title": "Competitors",
+      "type": "integer"
+    },
+    "active_pages": {
+      "title": "Active Pages",
+      "type": "integer"
+    },
+    "checks_used": {
+      "title": "Checks Used",
+      "type": "integer"
+    },
+    "period": {
+      "title": "Period",
+      "type": "string"
+    }
+  },
+  "required": [
+    "seats_used",
+    "members",
+    "pending_invites",
+    "competitors",
+    "active_pages",
+    "checks_used",
+    "period"
+  ],
+  "title": "OrgUsage",
+  "type": "object"
+}
