@@ -34,6 +34,24 @@ scripts/benchmark/     trial runner, summary, extraction accuracy
 | Shared fetch per source/slot, leases, quota reservation, usage ledger | `scheduler.py`, `quota.py` |
 | Resource ledger, versioned rate card, equal-share cost allocation | `ledger.py` |
 
+## Develop in VS Code
+
+```
+git clone https://github.com/Vishal-code-E/comi.git && cd comi
+code .
+python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"   # Windows: .venv\Scripts\pip
+cp .env.example .env
+docker compose up -d postgres redis
+docker compose exec postgres createdb -U comi comi_test
+docker compose run --rm migrate
+COMI_DATABASE_URL=postgresql+psycopg://comi:comi@localhost:5432/comi_test .venv/bin/pytest
+```
+
+In VS Code, pick `.venv` as the Python interpreter (Command Palette, "Python: Select
+Interpreter"). The Python and Docker extensions are recommended. Start
+the full stack with `docker compose up api worker beat fixtures`; the API
+runs on http://localhost:8000/docs.
+
 ## Run locally (Docker)
 
 ```
