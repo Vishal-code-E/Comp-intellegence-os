@@ -25,6 +25,12 @@ class Settings(BaseSettings):
     # Number of consecutive observations needed to confirm a material change.
     confirmations_required: int = 2
 
+    # Shared secret for research/admin routes until DEV-01 auth exists.
+    # Empty disables those routes.
+    admin_token: str = ""
+    # Run manual research checks inside the API process (dev/tests only).
+    inline_checks: bool = False
+
     # Versioned rate card used for estimated resource cost.
     rate_card_version: str = "2026-12-draft"
 

@@ -1,0 +1,72 @@
+{
+  "properties": {
+    "run_id": {
+      "format": "uuid",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "status": {
+      "title": "Status",
+      "type": "string"
+    },
+    "duplicate": {
+      "title": "Duplicate",
+      "type": "boolean"
+    },
+    "observation_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Observation Id"
+    },
+    "baseline_set": {
+      "title": "Baseline Set",
+      "type": "boolean"
+    },
+    "events_created": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "title": "Events Created",
+      "type": "array"
+    },
+    "events_confirmed": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "title": "Events Confirmed",
+      "type": "array"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Note"
+    }
+  },
+  "required": [
+    "run_id",
+    "status",
+    "duplicate",
+    "observation_id",
+    "baseline_set",
+    "events_created",
+    "events_confirmed",
+    "note"
+  ],
+  "title": "CheckOut",
+  "type": "object"
+}

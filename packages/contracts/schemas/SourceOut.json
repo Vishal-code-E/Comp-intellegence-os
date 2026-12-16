@@ -1,0 +1,119 @@
+{
+  "properties": {
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "canonical_url": {
+      "title": "Canonical Url",
+      "type": "string"
+    },
+    "host": {
+      "title": "Host",
+      "type": "string"
+    },
+    "locale": {
+      "title": "Locale",
+      "type": "string"
+    },
+    "region": {
+      "title": "Region",
+      "type": "string"
+    },
+    "render_profile": {
+      "title": "Render Profile",
+      "type": "string"
+    },
+    "policy_status": {
+      "enum": [
+        "pending",
+        "approved",
+        "disallowed",
+        "blocked",
+        "unsupported"
+      ],
+      "title": "Policy Status",
+      "type": "string"
+    },
+    "policy_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Policy Reason"
+    },
+    "health_status": {
+      "enum": [
+        "unknown",
+        "healthy",
+        "degraded",
+        "failing",
+        "stopped"
+      ],
+      "title": "Health Status",
+      "type": "string"
+    },
+    "consecutive_failures": {
+      "title": "Consecutive Failures",
+      "type": "integer"
+    },
+    "last_success_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Last Success At"
+    },
+    "baseline_observation_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Baseline Observation Id"
+    },
+    "latest_observation_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Latest Observation Id"
+    }
+  },
+  "required": [
+    "id",
+    "canonical_url",
+    "host",
+    "locale",
+    "region",
+    "render_profile",
+    "policy_status",
+    "policy_reason",
+    "health_status",
+    "consecutive_failures",
+    "last_success_at",
+    "baseline_observation_id",
+    "latest_observation_id"
+  ],
+  "title": "SourceOut",
+  "type": "object"
+}

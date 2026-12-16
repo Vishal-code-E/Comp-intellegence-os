@@ -1,0 +1,26 @@
+{
+  "properties": {
+    "url": {
+      "maxLength": 2048,
+      "title": "Url",
+      "type": "string"
+    },
+    "locale": {
+      "default": "",
+      "maxLength": 20,
+      "title": "Locale",
+      "type": "string"
+    },
+    "region": {
+      "default": "",
+      "maxLength": 20,
+      "title": "Region",
+      "type": "string"
+    }
+  },
+  "required": [
+    "url"
+  ],
+  "title": "SourceCreate",
+  "type": "object"
+}

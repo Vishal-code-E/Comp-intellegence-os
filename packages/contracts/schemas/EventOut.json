@@ -1,0 +1,96 @@
+{
+  "properties": {
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "event_type": {
+      "title": "Event Type",
+      "type": "string"
+    },
+    "field_key": {
+      "title": "Field Key",
+      "type": "string"
+    },
+    "old_value": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Old Value"
+    },
+    "new_value": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "New Value"
+    },
+    "confidence": {
+      "title": "Confidence",
+      "type": "number"
+    },
+    "confirmation_state": {
+      "title": "Confirmation State",
+      "type": "string"
+    },
+    "confirmations": {
+      "title": "Confirmations",
+      "type": "integer"
+    },
+    "old_observation_id": {
+      "format": "uuid",
+      "title": "Old Observation Id",
+      "type": "string"
+    },
+    "new_observation_id": {
+      "format": "uuid",
+      "title": "New Observation Id",
+      "type": "string"
+    },
+    "first_seen_at": {
+      "format": "date-time",
+      "title": "First Seen At",
+      "type": "string"
+    },
+    "confirmed_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Confirmed At"
+    }
+  },
+  "required": [
+    "id",
+    "event_type",
+    "field_key",
+    "old_value",
+    "new_value",
+    "confidence",
+    "confirmation_state",
+    "confirmations",
+    "old_observation_id",
+    "new_observation_id",
+    "first_seen_at",
+    "confirmed_at"
+  ],
+  "title": "EventOut",
+  "type": "object"
+}

@@ -1,0 +1,63 @@
+{
+  "properties": {
+    "source_id": {
+      "format": "uuid",
+      "title": "Source Id",
+      "type": "string"
+    },
+    "canonical_url": {
+      "title": "Canonical Url",
+      "type": "string"
+    },
+    "runs": {
+      "title": "Runs",
+      "type": "integer"
+    },
+    "http_requests": {
+      "title": "Http Requests",
+      "type": "integer"
+    },
+    "bytes": {
+      "title": "Bytes",
+      "type": "integer"
+    },
+    "duration_ms_p50": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Duration Ms P50"
+    },
+    "duration_ms_p95": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Duration Ms P95"
+    },
+    "estimated_cost_usd": {
+      "title": "Estimated Cost Usd",
+      "type": "string"
+    }
+  },
+  "required": [
+    "source_id",
+    "canonical_url",
+    "runs",
+    "http_requests",
+    "bytes",
+    "duration_ms_p50",
+    "duration_ms_p95",
+    "estimated_cost_usd"
+  ],
+  "title": "CostRow",
+  "type": "object"
+}
