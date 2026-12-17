@@ -1,0 +1,105 @@
+import { ApiError } from "./api/client";
+
+type Explanation = { title: string; detail: string };
+
+/** Plain explanations for URL validation and collection-policy failures
+ * (MON-01). There is never a "bypass" option: if a site says no, we stop. */
+const URL_REASONS: Record<string, Explanation> = {
+  invalid_url: { title: "That doesn't look like a web address", detail: "Enter a full address such as https://example.com/pricing." },
+  unsafe_scheme: { title: "Only web pages can be monitored", detail: "Use an address that starts with https:// (or http://)." },
+  credentials_in_url: { title: "Remove the username or password from the address", detail: "We only monitor public pages and never store login details." },
+  invalid_host: { title: "The site name isn't valid", detail: "Check the spelling of the domain." },
+  invalid_port: { title: "The port in the address isn't valid", detail: "Remove the :port part of the address." },
+  non_default_port: { title: "Addresses with a custom port aren't supported", detail: "Public pages are served on the standard ports; remove the :port part." },
+  blocked_hostname: { title: "This address points to a private or internal host", detail: "For safety we only fetch public internet addresses." },
+  non_public_address: { title: "This site resolves to a private network address", detail: "For safety we only fetch pages on the public internet." },
+  dns_failure: { title: "We couldn't find that site", detail: "The domain didn't resolve. Check the spelling, or try again later." },
+  source_disallowed: { title: "The site's robots.txt doesn't allow monitoring this page", detail: "We respect the site's crawling rules, so this page can't be added. Try another public page, such as the main pricing page." },
+  source_blocked: { title: "The site blocks automated access to this page", detail: "It answered with a challenge or an access denial. We don't work around blocking, so this page can't be monitored." },
+  source_unsupported: { title: "This page can't be monitored", detail: "It needs a login or returns content we can't read (for example a file download)." },
+  source_pending: { title: "The site's policy couldn't be checked yet", detail: "Try again in a few minutes." },
+  source_paused: { title: "Collection from this page is paused by our operators", detail: "It will resume automatically; no action is needed." },
+};
+
+const POLICY_REASONS: Record<string, string> = {
+  disallowed: "The site's robots.txt doesn't allow monitoring this page.",
+  blocked: "The site blocks automated access (challenge or access denied). We don't bypass blocking.",
+  unsupported: "The page needs a login or isn't a readable web page.",
+  paused: "Collection is paused by our operators.",
+  pending: "The site's policy hasn't been checked yet.",
+};
+
+export function explainPolicy(status: string, reason?: string | null): string {
+  const base = POLICY_REASONS[status] ?? `Policy status: ${status}.`;
+  return reason && status !== "paused" ? `${base} (${reason})` : reason && status === "paused" ? reason : base;
+}
+
+const LIMITS: Record<string, string> = {
+  seats: "seats",
+  competitors: "competitors",
+  active_pages: "active pages",
+  checks_per_cycle: "checks this cycle",
+};
+
+export function explainError(err: unknown): Explanation {
+  if (!(err instanceof ApiError)) return { title: "Something went wrong", detail: String(err) };
+  const url = URL_REASONS[err.code];
+  if (url) return url;
+  const d = (err.details ?? {}) as Record<string, unknown>;
+  if (err.code.endsWith("_limit_reached")) {
+    const what = LIMITS[String(d.metric)] ?? String(d.metric);
+    return {
+      title: `Your plan's limit for ${what} is reached`,
+      detail: `Limit ${d.limit}, in use ${d.current}. Free one up, or upgrade or add capacity under Usage & billing.`,
+    };
+  }
+  switch (err.code) {
+    case "interval_below_plan_minimum":
+      return { title: "That schedule is faster than your plan allows", detail: `The fastest schedule on your plan is every ${Math.round(Number(d.limit) / 3600)} hours.` };
+    case "projected_checks_exceed_allowance": {
+      const addon = (d.addon ?? {}) as Record<string, unknown>;
+      return {
+        title: "This schedule would use more checks than your plan includes",
+        detail: `It projects ${d.requested} checks per cycle against an allowance of ${d.limit} (short by ${d.shortfall}). Use a longer interval, fewer pages, or ${addon.packs_needed ?? "a"} checks add-on pack(s).`,
+      };
+    }
+    case "quota_exhausted":
+      return { title: "No checks left this cycle", detail: `All ${d.limit} checks are used. Checks resume at the next reset; you can still read everything.` };
+    case "duplicate_watch":
+      return { title: "You already monitor this page", detail: "Each page can be watched once per workspace." };
+    case "watch_blocked":
+    case "source_not_approved":
+    case "watch_not_checkable":
+      return { title: "This page can't be checked right now", detail: err.message };
+    case "duplicate_check":
+      return { title: "That check was already processed", detail: "Refresh to see its result." };
+    case "invite_exists":
+      return { title: "There's already a pending invite for that email", detail: "Revoke it first to send a new one." };
+    case "already_member":
+      return { title: "That person is already a member", detail: "" };
+    case "email_taken":
+      return { title: "An account with that email already exists", detail: "Sign in instead." };
+    case "last_owner":
+      return { title: "A workspace needs at least one owner", detail: "Make someone else an owner first." };
+    case "invalid_credentials":
+      return { title: "Email or password is incorrect", detail: "" };
+    case "email_not_verified":
+      return { title: "Verify your email first", detail: "Use the link we sent you, then try again." };
+    case "staff_only":
+      return { title: "The operator console is for platform staff", detail: "" };
+    case "rate_limited":
+      return { title: "Too many requests", detail: "Please wait a moment and try again." };
+    case "unauthenticated":
+      return { title: "Your session has ended", detail: "Sign in again to continue." };
+    case "forbidden":
+      return { title: "Your role can't do that", detail: err.message };
+    case "membership_suspended":
+      return { title: "Your membership is suspended", detail: err.message };
+    case "validation_error": {
+      const items = Array.isArray(err.details) ? (err.details as { loc?: unknown[]; message?: string }[]) : [];
+      return { title: "Please check the form", detail: items.map((i) => `${(i.loc ?? []).slice(1).join(".")}: ${i.message}`).join("; ") || err.message };
+    }
+    default:
+      return { title: err.message || "Request failed", detail: "" };
+  }
+}

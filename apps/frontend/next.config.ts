@@ -1,0 +1,28 @@
+import type { NextConfig } from "next";
+
+// The browser only ever talks to this origin. /v1/* is proxied to the API so
+// its HttpOnly session cookie is first-party and no CORS is needed. The API
+// URL is server-side configuration, never shipped to the client.
+const API = process.env.COMI_API_URL ?? "http://localhost:8001";
+
+const nextConfig: NextConfig = {
+  distDir: process.env.NEXT_DIST_DIR ?? ".next",
+  poweredByHeader: false,
+  async rewrites() {
+    return [{ source: "/v1/:path*", destination: `${API}/v1/:path*` }];
+  },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
+    ];
+  },
+};
+
+export default nextConfig;

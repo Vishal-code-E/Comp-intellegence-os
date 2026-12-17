@@ -10,3 +10,7 @@ node_modules/
 .next/
 evidence/
 benchmark-out/
+.next-e2e/
+test-results/
+playwright-report/
+*.tsbuildinfo

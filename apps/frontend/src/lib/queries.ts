@@ -1,0 +1,296 @@
+"use client";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, ApiError, type Schemas, setCsrfToken, unwrap } from "./api/client";
+import type { paths } from "./api/schema";
+
+export type EventFilters = NonNullable<
+  paths["/v1/orgs/{org_id}/events"]["get"]["parameters"]["query"]
+>;
+
+export const keys = {
+  me: ["me"] as const,
+  org: (id: string) => ["org", id] as const,
+  usage: (id: string) => ["org", id, "usage"] as const,
+  subscription: (id: string) => ["org", id, "subscription"] as const,
+  competitors: (id: string) => ["org", id, "competitors"] as const,
+  watches: (id: string) => ["org", id, "watches"] as const,
+  members: (id: string) => ["org", id, "members"] as const,
+  invites: (id: string) => ["org", id, "invites"] as const,
+  events: (id: string, f: EventFilters) => ["org", id, "events", f] as const,
+  event: (id: string, eid: string) => ["org", id, "event", eid] as const,
+  plans: ["plans"] as const,
+  console: (days: number) => ["admin", "console", days] as const,
+};
+
+const path = (org_id: string) => ({ params: { path: { org_id } } });
+
+// ------------------------------------------------------------- session
+
+export function useMe() {
+  return useQuery({
+    queryKey: keys.me,
+    queryFn: async () => {
+      const me = await unwrap(api.GET("/v1/auth/me"));
+      setCsrfToken(me.csrf_token);
+      return me;
+    },
+    staleTime: 60_000,
+    retry: (n, err) => !(err instanceof ApiError && err.status === 401) && n < 2,
+  });
+}
+
+export function useLogin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["LoginIn"]) => unwrap(api.POST("/v1/auth/login", { body })),
+    meta: { silent: true }, // shown inline on the form
+    onSuccess: (me) => {
+      setCsrfToken(me.csrf_token);
+      qc.clear();
+      qc.setQueryData(keys.me, me);
+    },
+  });
+}
+
+export function useRegister() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["RegisterIn"]) => unwrap(api.POST("/v1/auth/register", { body })),
+    meta: { silent: true },
+    onSuccess: (me) => {
+      // Registration signs the user in.
+      setCsrfToken(me.csrf_token);
+      qc.clear();
+      qc.setQueryData(keys.me, me);
+    },
+  });
+}
+
+export function useLogout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api.POST("/v1/auth/logout")),
+    onSettled: () => {
+      setCsrfToken(null);
+      qc.clear();
+    },
+  });
+}
+
+// ---------------------------------------------------------------- orgs
+
+export function useOrg(orgId: string) {
+  return useQuery({ queryKey: keys.org(orgId), queryFn: () => unwrap(api.GET("/v1/orgs/{org_id}", path(orgId))) });
+}
+
+export function useCreateOrg() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => unwrap(api.POST("/v1/orgs", { body: { name } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.me }),
+  });
+}
+
+export function useUsage(orgId: string) {
+  return useQuery({ queryKey: keys.usage(orgId), queryFn: () => unwrap(api.GET("/v1/orgs/{org_id}/usage", path(orgId))) });
+}
+
+export function useSubscription(orgId: string) {
+  return useQuery({
+    queryKey: keys.subscription(orgId),
+    queryFn: () => unwrap(api.GET("/v1/orgs/{org_id}/subscription", path(orgId))),
+  });
+}
+
+export function usePlans() {
+  return useQuery({ queryKey: keys.plans, queryFn: () => unwrap(api.GET("/v1/plans")), staleTime: 3_600_000 });
+}
+
+export function useUsagePreview(orgId: string) {
+  return useMutation({
+    mutationFn: (body: Schemas["UsagePreviewIn"]) =>
+      unwrap(api.POST("/v1/orgs/{org_id}/usage/preview", { ...path(orgId), body })),
+  });
+}
+
+export function usePlanChangePreview(orgId: string) {
+  return useMutation({
+    mutationFn: (body: Schemas["PlanChangeIn"]) =>
+      unwrap(api.POST("/v1/orgs/{org_id}/subscription/plan-change/preview", { ...path(orgId), body })),
+  });
+}
+
+export function useSchedulePlanChange(orgId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["PlanChangeIn"]) =>
+      unwrap(api.POST("/v1/orgs/{org_id}/subscription/plan-change", { ...path(orgId), body })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.subscription(orgId) }),
+  });
+}
+
+export function useCancelPlanChange(orgId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api.DELETE("/v1/orgs/{org_id}/subscription/plan-change", path(orgId))),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.subscription(orgId) }),
+  });
+}
+
+// --------------------------------------------------- competitors, watches
+
+export function useCompetitors(orgId: string) {
+  return useQuery({
+    queryKey: keys.competitors(orgId),
+    queryFn: () => unwrap(api.GET("/v1/orgs/{org_id}/competitors", { params: { path: { org_id: orgId }, query: { status: "active" } } })),
+  });
+}
+
+function invalidateOrg(qc: ReturnType<typeof useQueryClient>, orgId: string) {
+  return qc.invalidateQueries({ queryKey: ["org", orgId] });
+}
+
+export function useCreateCompetitor(orgId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["CompetitorCreate"]) =>
+      unwrap(api.POST("/v1/orgs/{org_id}/competitors", { ...path(orgId), body })),
+    onSuccess: () => invalidateOrg(qc, orgId),
+  });
+}
+
+export function useWatches(orgId: string) {
+  return useQuery({
+    queryKey: keys.watches(orgId),
+    queryFn: () => unwrap(api.GET("/v1/orgs/{org_id}/watches", path(orgId))),
+  });
+}
+
+export function useCreateWatch(orgId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["WatchCreate"]) =>
+      unwrap(api.POST("/v1/orgs/{org_id}/watches", { ...path(orgId), body })),
+    onSuccess: () => invalidateOrg(qc, orgId),
+  });
+}
+
+export function useUpdateWatch(orgId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ watchId, body }: { watchId: string; body: Schemas["WatchUpdate"] }) =>
+      unwrap(api.PATCH("/v1/orgs/{org_id}/watches/{watch_id}", { params: { path: { org_id: orgId, watch_id: watchId } }, body })),
+    onSuccess: () => invalidateOrg(qc, orgId),
+  });
+}
+
+export function useManualCheck(orgId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (watchId: string) =>
+      unwrap(api.POST("/v1/orgs/{org_id}/watches/{watch_id}/checks", {
+        params: { path: { org_id: orgId, watch_id: watchId } },
+        // One logical check per click: a network retry of the same click is replayed, not re-charged.
+        headers: { "Idempotency-Key": crypto.randomUUID() },
+      })),
+    onSettled: () => invalidateOrg(qc, orgId),
+  });
+}
+
+// --------------------------------------------------------------- events
+
+export function useEvents(orgId: string, filters: EventFilters) {
+  return useInfiniteQuery({
+    queryKey: keys.events(orgId, filters),
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) =>
+      unwrap(api.GET("/v1/orgs/{org_id}/events", {
+        params: { path: { org_id: orgId }, query: { ...filters, limit: 20, cursor: pageParam } },
+      })),
+    getNextPageParam: (last) => last.next_cursor,
+  });
+}
+
+export function useEvent(orgId: string, eventId: string) {
+  return useQuery({
+    queryKey: keys.event(orgId, eventId),
+    queryFn: () => unwrap(api.GET("/v1/orgs/{org_id}/events/{event_id}", { params: { path: { org_id: orgId, event_id: eventId } } })),
+  });
+}
+
+// ----------------------------------------------------------------- team
+
+export function useMembers(orgId: string) {
+  return useQuery({ queryKey: keys.members(orgId), queryFn: () => unwrap(api.GET("/v1/orgs/{org_id}/members", path(orgId))) });
+}
+
+export function useInvites(orgId: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.invites(orgId),
+    queryFn: () => unwrap(api.GET("/v1/orgs/{org_id}/invites", path(orgId))),
+    enabled,
+  });
+}
+
+export function useInvite(orgId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["InviteCreate"]) => unwrap(api.POST("/v1/orgs/{org_id}/invites", { ...path(orgId), body })),
+    onSuccess: () => invalidateOrg(qc, orgId),
+  });
+}
+
+export function useRevokeInvite(orgId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (inviteId: string) =>
+      unwrap(api.DELETE("/v1/orgs/{org_id}/invites/{invite_id}", { params: { path: { org_id: orgId, invite_id: inviteId } } })),
+    onSuccess: () => invalidateOrg(qc, orgId),
+  });
+}
+
+export function useRemoveMember(orgId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) =>
+      unwrap(api.DELETE("/v1/orgs/{org_id}/members/{user_id}", { params: { path: { org_id: orgId, user_id: userId } } })),
+    onSuccess: () => invalidateOrg(qc, orgId),
+  });
+}
+
+export function useUpdateMember(orgId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, body }: { userId: string; body: Schemas["MemberUpdate"] }) =>
+      unwrap(api.PATCH("/v1/orgs/{org_id}/members/{user_id}", { params: { path: { org_id: orgId, user_id: userId } }, body })),
+    onSuccess: () => invalidateOrg(qc, orgId),
+  });
+}
+
+// ---------------------------------------------------------------- admin
+
+export function useAdminConsole(days: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.console(days),
+    queryFn: () => unwrap(api.GET("/v1/admin/console", { params: { query: { days } } })),
+    enabled,
+  });
+}
+
+export function usePauseSource() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ sourceId, reason }: { sourceId: string; reason: string }) =>
+      unwrap(api.POST("/v1/admin/sources/{source_id}/pause", { params: { path: { source_id: sourceId } }, body: { reason } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin"] }),
+  });
+}
+
+export function useResumeSource() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (sourceId: string) =>
+      unwrap(api.POST("/v1/admin/sources/{source_id}/resume", { params: { path: { source_id: sourceId } } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin"] }),
+  });
+}
