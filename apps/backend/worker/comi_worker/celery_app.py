@@ -37,6 +37,8 @@ app.conf.update(
         "reconcile-reservations": {"task": "comi.reconcile_reservations", "schedule": 900.0},
         "expire-invitations": {"task": "comi.expire_invitations", "schedule": 900.0},
         "roll-over-subscriptions": {"task": "comi.roll_over_subscriptions", "schedule": 300.0},
+        "reconcile-billing": {"task": "comi.reconcile_billing", "schedule": 3600.0},
+        "retry-billing-events": {"task": "comi.retry_billing_events", "schedule": 300.0},
     },
 )
 
@@ -121,6 +123,32 @@ def roll_over_subscriptions() -> int:
 
     with session_scope() as session:
         return roll_over_due(session, utcnow())
+
+
+@app.task(name="comi.reconcile_billing")
+def reconcile_billing() -> int:
+    """Re-read live subscriptions from the payment provider and apply them
+    (spec: "reconcile provider status regularly"). No-op without a provider."""
+    from comi_worker.stripe_billing import build_gateway, reconcile
+
+    gateway = build_gateway(settings)
+    if gateway is None:
+        return 0
+    with session_scope() as session:
+        return reconcile(session, gateway, utcnow())
+
+
+@app.task(name="comi.retry_billing_events")
+def retry_billing_events() -> int:
+    """Reprocess stored webhook events that failed (e.g. an unmapped price)."""
+    from comi_worker.stripe_billing import build_gateway, retry_failed
+
+    gateway = build_gateway(settings)
+    if gateway is None:
+        return 0
+    with session_scope() as session:
+        gateway.ensure_prices(session)
+        return retry_failed(session, utcnow())
 
 
 @app.task(name="comi.expire_invitations")

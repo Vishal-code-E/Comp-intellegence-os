@@ -14,6 +14,81 @@
     "checkout_available": {
       "title": "Checkout Available",
       "type": "boolean"
+    },
+    "has_provider_subscription": {
+      "default": false,
+      "title": "Has Provider Subscription",
+      "type": "boolean"
+    },
+    "portal_available": {
+      "default": false,
+      "title": "Portal Available",
+      "type": "boolean"
+    },
+    "state": {
+      "default": "ok",
+      "enum": [
+        "ok",
+        "grace",
+        "paused"
+      ],
+      "title": "State",
+      "type": "string"
+    },
+    "state_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "State Reason"
+    },
+    "state_message": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "State Message"
+    },
+    "payment_failed_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Payment Failed At"
+    },
+    "payment_grace_until": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Payment Grace Until"
+    },
+    "cancel_at_period_end": {
+      "default": false,
+      "title": "Cancel At Period End",
+      "type": "boolean"
     }
   },
   "required": [

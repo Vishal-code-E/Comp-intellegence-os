@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from comi_contracts.tenant import CheckAccepted, WatchCreate, WatchOut, WatchUpdate
 from comi_core.models import PublicSource, Watch, utcnow
 from comi_core.settings import get_settings
-from comi_worker import quota
+from comi_worker import billing, quota
 from comi_worker.pipeline import register_source
 from comi_worker.projection import PROJECTED_STATES, Schedule
 from comi_worker.safety import UnsafeURLError
@@ -47,12 +47,18 @@ RENDER_REASONS = {
 }
 
 
-def display_status(w: Watch, src: PublicSource, now: datetime) -> tuple[str, str | None]:
+def display_status(w: Watch, src: PublicSource, now: datetime,
+                   billing_paused: str | None = None) -> tuple[str, str | None]:
     """The watch state shown to tenants (spec Section 08). Stored states are
-    kept; a running watch is reported as ``paused`` while an operator has
-    paused its source, ``failed`` while its source keeps failing, and
-    ``stale`` when no check has succeeded for two intervals plus an hour."""
-    if w.status not in ("active", "baseline_pending"):
+    kept; a running watch is reported as ``paused`` while billing pauses
+    the organization's checks or an operator has paused its source,
+    ``failed`` while its source keeps failing, and ``stale`` when no check
+    has succeeded for two intervals plus an hour."""
+    if w.status not in ("active", "baseline_pending", "quota_exhausted"):
+        return w.status, w.status_reason
+    if billing_paused:
+        return "paused", billing_paused
+    if w.status == "quota_exhausted":
         return w.status, w.status_reason
     if src.policy_status == "paused":
         return "paused", src.policy_reason
@@ -66,8 +72,15 @@ def display_status(w: Watch, src: PublicSource, now: datetime) -> tuple[str, str
     return w.status, w.status_reason
 
 
-def watch_out(w: Watch, src: PublicSource, now: datetime | None = None) -> WatchOut:
-    state, reason = display_status(w, src, now or utcnow())
+def paused_by_billing(db: Session, org_id: uuid.UUID, now: datetime) -> str | None:
+    """The reason shown on watches while billing pauses checks, else None."""
+    st = billing.org_billing_state(db, org_id, now)
+    return None if st.checks_allowed else billing.REASON_TEXT.get(st.reason or "", "Checks are paused by billing.")
+
+
+def watch_out(w: Watch, src: PublicSource, now: datetime | None = None,
+              billing_paused: str | None = None) -> WatchOut:
+    state, reason = display_status(w, src, now or utcnow(), billing_paused)
     return WatchOut(
         id=w.id, competitor_id=w.competitor_id, source_id=w.source_id, url=src.canonical_url,
         render_profile=w.render_profile, interval_seconds=w.interval_seconds, status=state,
@@ -106,7 +119,9 @@ def list_watches(competitor_id: uuid.UUID | None = None,
         stmt = stmt.where(Watch.status != "archived")
     elif status == "archived":
         stmt = stmt.where(Watch.status == "archived")
-    return [watch_out(w, s) for w, s in db.execute(stmt.order_by(Watch.created_at, Watch.id)).all()]
+    now = utcnow()
+    paused = paused_by_billing(db, ctx.org_id, now)
+    return [watch_out(w, s, now, paused) for w, s in db.execute(stmt.order_by(Watch.created_at, Watch.id)).all()]
 
 
 @router.post("", response_model=WatchOut, status_code=201)
@@ -169,7 +184,8 @@ def create_watch(body: WatchCreate, request: Request, ctx: OrgContext = Depends(
 @router.get("/{watch_id}", response_model=WatchOut)
 def read_watch(watch_id: uuid.UUID, ctx: OrgContext = Depends(require(*ALL_ROLES)),
                db: Session = Depends(get_session)):
-    return watch_out(*get_watch(db, ctx.org_id, watch_id))
+    now = utcnow()
+    return watch_out(*get_watch(db, ctx.org_id, watch_id), now, paused_by_billing(db, ctx.org_id, now))
 
 
 @router.patch("/{watch_id}", response_model=WatchOut)
@@ -236,6 +252,12 @@ def manual_check(watch_id: uuid.UUID, request: Request, ctx: OrgContext = Depend
     if watch.status not in SCHEDULABLE or src.policy_status != "approved":
         raise conflict("watch_not_checkable", f"a {watch.status} watch cannot be checked",
                        {"status": watch.status, "policy_status": src.policy_status})
+    state = billing.org_billing_state(db, ctx.org_id, now)
+    if not state.checks_allowed:
+        # Billing pauses new checks only; reads and data stay available.
+        raise conflict("billing_paused", billing.REASON_TEXT.get(state.reason or "", "checks are paused by billing"),
+                       {"reason": state.reason,
+                        "payment_grace_until": state.grace_until.isoformat() if state.grace_until else None})
     ratelimit.hit(get_settings().manual_check_rate_per_watch, "manual-check", str(watch.id))
     # Named after the idempotency record when there is one: a replay never
     # reaches this handler, and a retry after a 5xx gets a fresh record.

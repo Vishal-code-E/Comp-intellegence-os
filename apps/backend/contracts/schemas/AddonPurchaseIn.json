@@ -1,0 +1,22 @@
+{
+  "properties": {
+    "code": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Code",
+      "type": "string"
+    },
+    "quantity": {
+      "default": 1,
+      "maximum": 50,
+      "minimum": 1,
+      "title": "Quantity",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "code"
+  ],
+  "title": "AddonPurchaseIn",
+  "type": "object"
+}

@@ -1,0 +1,41 @@
+{
+  "description": "Start a subscription through hosted checkout. ``plan_code`` defaults\nto the current plan; add-ons are code -> quantity.",
+  "properties": {
+    "plan_code": {
+      "anyOf": [
+        {
+          "maxLength": 40,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Plan Code"
+    },
+    "plan_version": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Plan Version"
+    },
+    "addons": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "maxProperties": 10,
+      "title": "Addons",
+      "type": "object"
+    }
+  },
+  "title": "CheckoutIn",
+  "type": "object"
+}

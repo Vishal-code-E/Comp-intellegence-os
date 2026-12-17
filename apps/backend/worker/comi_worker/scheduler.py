@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from comi_core.models import FetchRun, PublicSource, QuotaReservation, Watch, utcnow
 from comi_core.settings import Settings, get_settings
-from comi_worker import quota
+from comi_worker import billing, quota
 from comi_worker.evidence import EvidenceStore
 from comi_worker.fetch import SafeFetcher
 from comi_worker.ledger import allocate_costs
@@ -41,6 +41,10 @@ class WorkItem:
 class PlanResult:
     items: list[WorkItem]
     quota_denied: list[uuid.UUID]
+    # Due watches of organizations whose checks are paused by billing
+    # (payment overdue past grace, or subscription canceled): no check is
+    # reserved and the next attempt waits one interval.
+    billing_paused: list[uuid.UUID] = field(default_factory=list)
 
 
 def slot_key_for(now: datetime) -> str:
@@ -69,8 +73,14 @@ def plan_due(session: Session, now: datetime | None = None, limit: int = 500) ->
     ).scalars().all()
     items: dict[uuid.UUID, WorkItem] = {}
     denied: list[uuid.UUID] = []
+    paused = billing.paused_orgs(session, {w.org_id for w in watches}, now)
+    billing_paused: list[uuid.UUID] = []
     slot = slot_key_for(now)
     for watch in watches:
+        if watch.org_id in paused:
+            watch.next_due_at = now + timedelta(seconds=watch.interval_seconds)
+            billing_paused.append(watch.id)
+            continue
         reservation = quota.reserve(session, watch.org_id, logical_check_id(watch, now), watch.id, now)
         watch.next_due_at = now + timedelta(seconds=watch.interval_seconds)
         if reservation is None:
@@ -86,7 +96,7 @@ def plan_due(session: Session, now: datetime | None = None, limit: int = 500) ->
         item.watch_ids.append(watch.id)
         item.reservation_ids.append(reservation.id)
     session.commit()
-    return PlanResult(items=list(items.values()), quota_denied=denied)
+    return PlanResult(items=list(items.values()), quota_denied=denied, billing_paused=billing_paused)
 
 
 def execute(

@@ -14,6 +14,7 @@ from comi_contracts.discovery import DiscoveryAccepted, DiscoveryOut
 from comi_contracts.tenant import CompetitorCreate, CompetitorOut, CompetitorUpdate
 from comi_core.models import Competitor, DiscoveryJob, Watch, utcnow
 from comi_core.settings import get_settings
+from comi_worker import billing
 from comi_api import entitlements as ent
 from comi_api import ratelimit
 from comi_api.deps import ALL_ROLES, MANAGE_COMPETITORS, OrgContext, audit, get_session, lock_org, require
@@ -99,6 +100,10 @@ def start_discovery(competitor_id: uuid.UUID, request: Request,
     if not comp.website:
         raise ApiError(422, "competitor_website_required", "set a competitor website before discovering pages")
     now = utcnow()
+    state = billing.org_billing_state(db, ctx.org_id, now)
+    if not state.checks_allowed:  # a crawl is charged like checks are
+        raise ApiError(409, "billing_paused", billing.REASON_TEXT.get(state.reason or "", "paused by billing"),
+                       {"reason": state.reason})
     db.execute(update(DiscoveryJob).where(
         DiscoveryJob.org_id == ctx.org_id, DiscoveryJob.competitor_id == comp.id,
         DiscoveryJob.status == "queued", DiscoveryJob.created_at < now - DISCOVERY_STALE_AFTER,

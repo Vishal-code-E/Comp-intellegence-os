@@ -116,9 +116,24 @@ class PlanChangeOut(BaseModel):
     applied_at: datetime | None
 
 
+BillingStateName = Literal["ok", "grace", "paused"]
+
+
 class BillingInfo(BaseModel):
-    provider: str | None  # None until a payment provider is integrated
+    provider: str | None  # None when no payment provider is configured
     checkout_available: bool
+    # A live provider subscription exists: upgrades and add-ons change it in
+    # place (prorated); otherwise they start a hosted checkout.
+    has_provider_subscription: bool = False
+    portal_available: bool = False  # Owner can open the provider's billing portal
+    # ok; grace: a payment failed, checks continue until payment_grace_until;
+    # paused: new checks are paused (reads, data and members are kept).
+    state: BillingStateName = "ok"
+    state_reason: str | None = None  # payment_failed, payment_overdue, subscription_canceled, ...
+    state_message: str | None = None
+    payment_failed_at: datetime | None = None
+    payment_grace_until: datetime | None = None
+    cancel_at_period_end: bool = False
 
 
 class SubscriptionOut(BaseModel):
@@ -251,7 +266,37 @@ class PlanChangePreviewOut(BaseModel):
 
 
 class CheckoutOut(BaseModel):
-    checkout_url: str
+    """redirect: open ``checkout_url`` (hosted checkout). action_required:
+    the payment needs the customer; open ``checkout_url`` (hosted invoice).
+    applied: paid and in effect now (prorated)."""
+
+    status: Literal["redirect", "action_required", "applied"]
+    checkout_url: str | None = None
+
+
+class CheckoutIn(BaseModel):
+    """Start a subscription through hosted checkout. ``plan_code`` defaults
+    to the current plan; add-ons are code -> quantity."""
+
+    plan_code: str | None = Field(default=None, max_length=40)
+    plan_version: int | None = Field(default=None, ge=1)
+    addons: dict[str, int] = Field(default_factory=dict, max_length=10)
+
+
+class AddonPurchaseIn(BaseModel):
+    code: str = Field(min_length=1, max_length=40)
+    quantity: int = Field(default=1, ge=1, le=50)
+
+
+class PortalOut(BaseModel):
+    url: str
+
+
+class WebhookAck(BaseModel):
+    received: bool
+    status: Literal["processed", "ignored"]
+    outcome: str | None
+    duplicate: bool
 
 
 class MemberUpdate(BaseModel):

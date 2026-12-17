@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from comi_contracts.plans import (
-    AddonDetail, AddonHolding, BillingInfo, Catalog, CheckoutOut, ChecksMeter, CycleOut, DowngradeOutcomeOut,
+    AddonDetail, AddonHolding, Catalog, CheckoutOut, ChecksMeter, CycleOut, DowngradeOutcomeOut,
     IntervalViolation, Limits, Meter, PageCheck, PlanChangeIn, PlanChangeOut, PlanChangePreviewOut, PlanDetail,
     PlanRef, ProjectionOut, SeatMeter, ShortfallOptions, SubscriptionOut, UsageOut, UsagePreviewIn,
     UsagePreviewOut,
@@ -24,6 +24,9 @@ from comi_worker import guardrails, lifecycle, plans, projection
 from comi_worker.projection import PROJECTED_STATES, Schedule, checks_in
 from comi_api import entitlements as ent
 from comi_api.billing import BillingGateway, get_billing
+from comi_api.routes.billing import api_error, billing_info, checkout_response, lock_subscription, request_key
+from comi_worker import billing as billing_domain
+from comi_worker.billing import BillingError
 from comi_api.deps import (
     ALL_ROLES, MANAGE_TEAM, OWNER, OrgContext, Principal, audit, get_principal, get_session, require,
 )
@@ -103,7 +106,7 @@ def subscription(ctx: OrgContext = Depends(require(*ALL_ROLES)), db: Session = D
         grace_until=sub.grace_until, addons=holdings, effective_limits=Limits(**plans.effective_limits(
             db, ctx.org_id, now)),
         pending_change=_change_out(db, pending) if pending else None,
-        billing=BillingInfo(provider=billing.name, checkout_available=billing.name is not None),
+        billing=billing_info(sub, billing, now),
     )
 
 
@@ -147,20 +150,34 @@ def preview_plan_change(body: PlanChangeIn, ctx: OrgContext = Depends(require(*M
 
 
 @router.post("/orgs/{org_id}/subscription/plan-change", status_code=201,
-             responses={201: {"model": PlanChangeOut}, 202: {"model": CheckoutOut}})
+             responses={201: {"model": PlanChangeOut}, 200: {"model": CheckoutOut}, 202: {"model": CheckoutOut}})
 def change_plan(body: PlanChangeIn, request: Request, ctx: OrgContext = Depends(require(OWNER)),
                 db: Session = Depends(get_session), billing: BillingGateway = Depends(get_billing)):
-    """Owner only. Downgrades are scheduled for the end of the cycle (201).
-    Upgrades go through provider checkout and apply after verified payment
-    (202 with a checkout URL; 503 until a provider is configured)."""
+    """Owner only. Downgrades are scheduled for the end of the cycle (201),
+    with the provider switching the price at the same boundary. Upgrades
+    take effect after verified payment: with a live subscription the plan
+    changes now with proration (200 ``applied``, or 202 ``action_required``
+    with a hosted invoice to pay); otherwise 202 ``redirect`` to hosted
+    checkout. 503 when no payment provider is configured."""
     now = utcnow()
     target = _target_plan(db, body)
     found = ent.current_subscription(db, ctx.org_id, now)
     if found is None:
         raise not_found("subscription")
     if lifecycle.is_upgrade(found[1], target):
-        url = billing.checkout_url(ctx.org_id, target, {})
-        return JSONResponse(status_code=202, content=CheckoutOut(checkout_url=url).model_dump())
+        sub = lock_subscription(db, ctx.org_id)
+        try:
+            if billing_domain.has_provider_subscription(sub):
+                result = billing.upgrade(db, sub, target, now, request_key(request))
+            else:
+                result = {"status": "redirect", "url": billing.start_checkout(
+                    db, ctx.org_id, ctx.user_id, target, [], sub.provider_customer_id)}
+        except BillingError as exc:
+            raise api_error(exc)
+        audit(db, request, "subscription.upgrade_requested", actor_user_id=ctx.user_id, org_id=ctx.org_id,
+              target=sub.id, details={"to": f"{target.code}@{target.version}", "result": result["status"]})
+        db.commit()
+        return checkout_response(result)
     try:
         change, _ = lifecycle.schedule_change(
             db, ctx.org_id, target, now, requested_by=ctx.user_id,
@@ -169,22 +186,35 @@ def change_plan(body: PlanChangeIn, request: Request, ctx: OrgContext = Depends(
         )
     except lifecycle.PlanChangeError as exc:
         raise _raise(exc)
+    sub = lock_subscription(db, ctx.org_id)
+    if billing_domain.has_provider_subscription(sub):
+        try:
+            billing.schedule_downgrade(db, sub, target)
+        except BillingError as exc:
+            raise api_error(exc)
     audit(db, request, "subscription.change_scheduled", actor_user_id=ctx.user_id, org_id=ctx.org_id,
           target=change.id, details={"to": f"{target.code}@{target.version}",
                                       "effective_at": change.effective_at.isoformat(),
                                       "selection": change.keep_watch_ids is not None
-                                      or change.keep_member_ids is not None})
+                                      or change.keep_member_ids is not None,
+                                      "provider_schedule": sub.provider_schedule_id})
     db.commit()
     return JSONResponse(status_code=201, content=_change_out(db, change).model_dump(mode="json"))
 
 
 @router.delete("/orgs/{org_id}/subscription/plan-change", response_model=PlanChangeOut)
 def cancel_plan_change(request: Request, ctx: OrgContext = Depends(require(OWNER)),
-                       db: Session = Depends(get_session)):
+                       db: Session = Depends(get_session), billing: BillingGateway = Depends(get_billing)):
     try:
         change = lifecycle.cancel_change(db, ctx.org_id)
     except lifecycle.PlanChangeError as exc:
         raise _raise(exc)
+    sub = lock_subscription(db, ctx.org_id)
+    if sub.provider_schedule_id:
+        try:
+            billing.cancel_downgrade(db, sub)
+        except BillingError as exc:
+            raise api_error(exc)
     audit(db, request, "subscription.change_canceled", actor_user_id=ctx.user_id, org_id=ctx.org_id,
           target=change.id)
     db.commit()

@@ -1,12 +1,30 @@
 {
+  "description": "redirect: open ``checkout_url`` (hosted checkout). action_required:\nthe payment needs the customer; open ``checkout_url`` (hosted invoice).\napplied: paid and in effect now (prorated).",
   "properties": {
-    "checkout_url": {
-      "title": "Checkout Url",
+    "status": {
+      "enum": [
+        "redirect",
+        "action_required",
+        "applied"
+      ],
+      "title": "Status",
       "type": "string"
+    },
+    "checkout_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Checkout Url"
     }
   },
   "required": [
-    "checkout_url"
+    "status"
   ],
   "title": "CheckoutOut",
   "type": "object"

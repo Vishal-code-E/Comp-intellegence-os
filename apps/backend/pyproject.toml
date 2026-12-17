@@ -28,6 +28,8 @@ dependencies = [
   "itsdangerous>=2.2",
   "limits>=5.8",
   "email-validator>=2.4",
+  # DEV-05 billing (test mode): Checkout, Customer Portal, webhook verification
+  "stripe>=15,<18",
 ]
 
 [project.optional-dependencies]

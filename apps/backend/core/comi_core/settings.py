@@ -72,6 +72,24 @@ class Settings(BaseSettings):
     # Release quota reservations left "reserved" for longer than this.
     stuck_reservation_minutes: int = 60
 
+    # ------------------------------------------------------ billing (Stripe)
+    # Test mode only: a live key (sk_live_/rk_live_) is refused at startup.
+    # Billing is disabled (503 billing_not_configured) while the key is empty.
+    stripe_secret_key: str = ""
+    # Signing secret of the webhook endpoint (whsec_...) for /v1/webhooks/billing.
+    stripe_webhook_secret: str = ""
+    # Seconds a signed webhook stays acceptable (replay window).
+    stripe_webhook_tolerance_seconds: int = 300
+    # Provider price ID -> plan or add-on version, comma separated:
+    #   price_abc=plan:growth@1,price_def=addon:extra_seat@1
+    # Entitlements come from the versioned plan/add-on, never from the price.
+    stripe_prices: str = ""
+    # Where Checkout and the Customer Portal send the browser back to.
+    app_base_url: str = "http://localhost:3000"
+    # After a failed renewal payment, checks keep running for this many days;
+    # then new checks pause (read access and data are kept).
+    payment_grace_days: int = 7
+
     @property
     def alert_thresholds(self) -> list[int]:
         return sorted({int(t) for t in self.usage_alert_thresholds.split(",") if t.strip()})

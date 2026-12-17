@@ -1,0 +1,39 @@
+{
+  "properties": {
+    "received": {
+      "title": "Received",
+      "type": "boolean"
+    },
+    "status": {
+      "enum": [
+        "processed",
+        "ignored"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "outcome": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Outcome"
+    },
+    "duplicate": {
+      "title": "Duplicate",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "received",
+    "status",
+    "outcome",
+    "duplicate"
+  ],
+  "title": "WebhookAck",
+  "type": "object"
+}

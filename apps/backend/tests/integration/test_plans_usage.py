@@ -275,7 +275,8 @@ def test_page_slots_add_pages_not_checks(api):
     assert sub["effective_limits"]["seats"] == 3
     assert sorted((a["code"], a["quantity"], a["total_units"]) for a in sub["addons"]) == [
         ("extra_seat", 2, 2), ("page_slots_25", 1, 25)]
-    assert sub["billing"] == {"provider": None, "checkout_available": False}
+    assert sub["billing"]["provider"] is None and sub["billing"]["checkout_available"] is False
+    assert sub["billing"]["state"] == "ok"
 
 
 # ------------------------------------------------------------ usage
@@ -636,12 +637,13 @@ def test_cancel_upgrade_and_rescheduling(api):
     class FakeGateway:
         name = "fake"
 
-        def checkout_url(self, org, plan, addons):
+        def start_checkout(self, session, org, user, plan, addons, customer_id):
             return f"https://pay.example/{plan.code}"
 
     app.dependency_overrides[get_billing] = lambda: FakeGateway()
     r = owner.post(path, json={"plan_code": "agency"})
-    assert r.status_code == 202 and r.json() == {"checkout_url": "https://pay.example/agency"}
+    assert r.status_code == 202
+    assert r.json() == {"status": "redirect", "checkout_url": "https://pay.example/agency"}
     assert owner.get(f"/v1/orgs/{org_id}/subscription").json()["plan"]["code"] == "starter"
     app.dependency_overrides.pop(get_billing)
 
