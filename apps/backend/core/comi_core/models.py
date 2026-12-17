@@ -395,6 +395,18 @@ class Subscription(Base):
     current_period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # Members suspended by a downgrade keep read access until this time.
     grace_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Billing provider state. ``provider_synced_at`` is the time of the newest
+    # provider state applied; older webhook deliveries are ignored, so events
+    # may arrive in any order.
+    provider_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Provider schedule that switches to a lower plan at the cycle end.
+    provider_schedule_id: Mapped[str | None] = mapped_column(String(200))
+    cancel_at_period_end: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    canceled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # First failure of the oldest unpaid renewal invoice, and the end of the
+    # payment grace period; after it new checks pause (reads stay available).
+    payment_failed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    payment_grace_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _ts()
     __table_args__ = (_enum_check("status", SubscriptionStatus),)
 
@@ -777,18 +789,77 @@ class CostAllocation(Base):
 
 
 class BillingEvent(Base):
+    """A signature-verified provider webhook, stored as received before it is
+    processed. Unique per provider event ID, so a redelivery is processed
+    at most once; ``failed`` events are retried."""
+
     __tablename__ = "billing_events"
     id: Mapped[uuid.UUID] = _pk()
     provider: Mapped[str] = mapped_column(String(40))
     provider_event_id: Mapped[str] = mapped_column(String(200))
     event_type: Mapped[str] = mapped_column(String(80))
     payload_ref: Mapped[str | None] = mapped_column(Text)
+    # The verified event body (provider events carry no card data).
+    payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    event_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    org_id: Mapped[uuid.UUID | None] = _fk("organizations.id", nullable=True, ondelete="SET NULL")
     status: Mapped[str] = mapped_column(String(20), default="received", server_default="received")
+    outcome: Mapped[str | None] = mapped_column(String(80))
+    error: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     received_at: Mapped[datetime] = _ts()
     processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     __table_args__ = (
         UniqueConstraint("provider", "provider_event_id", name="uq_billing_events_provider_event"),
         CheckConstraint("status IN ('received', 'processed', 'failed', 'ignored')", name="status_valid"),
+    )
+
+
+class BillingCheckout(Base):
+    """A provider-hosted checkout we started: which org, who asked, and what
+    was being bought. The provider's completion event is matched to it."""
+
+    __tablename__ = "billing_checkouts"
+    id: Mapped[uuid.UUID] = _pk()
+    org_id: Mapped[uuid.UUID] = _fk("organizations.id")
+    provider: Mapped[str] = mapped_column(String(40))
+    provider_session_id: Mapped[str | None] = mapped_column(String(200), unique=True)
+    plan_id: Mapped[uuid.UUID] = _fk("plans.id", ondelete="RESTRICT")
+    addons: Mapped[dict[str, int]] = mapped_column(JSONB, default=dict)
+    requested_by: Mapped[uuid.UUID | None] = _fk("users.id", nullable=True, ondelete="SET NULL")
+    status: Mapped[str] = mapped_column(String(20), default="open", server_default="open")
+    created_at: Mapped[datetime] = _ts()
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (CheckConstraint("status IN ('open', 'completed', 'expired')", name="status_valid"),)
+
+
+class BillingInvoice(Base):
+    """Provider invoice state, kept per invoice so payment events can arrive
+    in any order: ``paid`` is final. Amounts are integer minor units;
+    ``revenue_minor`` excludes tax. Used for dunning and gross margin."""
+
+    __tablename__ = "billing_invoices"
+    id: Mapped[uuid.UUID] = _pk()
+    org_id: Mapped[uuid.UUID] = _fk("organizations.id")
+    provider: Mapped[str] = mapped_column(String(40))
+    provider_invoice_id: Mapped[str] = mapped_column(String(200))
+    provider_subscription_id: Mapped[str | None] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(20))
+    currency: Mapped[str] = mapped_column(String(3))
+    amount_due_minor: Mapped[int] = mapped_column(BigInteger, default=0)
+    amount_paid_minor: Mapped[int] = mapped_column(BigInteger, default=0)
+    revenue_minor: Mapped[int] = mapped_column(BigInteger, default=0)
+    billing_reason: Mapped[str | None] = mapped_column(String(40))
+    period_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    invoice_created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    first_failed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = _ts()
+    __table_args__ = (
+        UniqueConstraint("provider", "provider_invoice_id", name="uq_billing_invoices_provider_invoice"),
+        CheckConstraint("status IN ('open', 'failed', 'paid', 'void')", name="status_valid"),
+        CheckConstraint("amount_due_minor >= 0 AND amount_paid_minor >= 0", name="amounts_nonnegative"),
     )
 
 
