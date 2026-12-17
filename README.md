@@ -42,6 +42,8 @@ frontend commands (`npm`) run from `apps/frontend`.
 | DEV-01 auth (email/password, Google, Microsoft OIDC), sessions, CSRF, rate limits | `comi_api/routes/auth.py`, `oidc.py`, `accounts.py`, `security.py` |
 | DEV-01 tenancy, RBAC, seats/invites, entitlements, idempotency, audit logs | `comi_api/deps.py`, `tenancy.py`, `entitlements.py`, `idempotency.py`, `routes/` |
 | Plans, add-ons, effective limits, projected checks, usage alerts, downgrades, browser/cost guardrails | `comi_worker/plans.py`, `projection.py`, `alerts.py`, `lifecycle.py`, `guardrails.py`, `comi_api/routes/subscription.py` |
+| MON-02 page discovery: sitemaps, robots sitemaps, RSS/Atom, navigation, common paths; ranked suggestions with reasons | `discovery.py`, `comi_api/routes/competitors.py` |
+| Browser rendering for JavaScript-only pages: isolated network-less Chromium, per-page limits, browser-seconds budget, per-render ledger | `render.py`, `render_check.py`, `browser_worker.py`, `Dockerfile.renderer` |
 
 ## Develop in VS Code
 
@@ -79,8 +81,12 @@ Without Docker, run the backend from `apps/backend` with its `.env` loaded:
 cp apps/backend/.env.example apps/backend/.env
 docker compose up -d postgres redis
 docker compose run --rm migrate
-docker compose up api worker beat fixtures
+docker compose up api worker beat fixtures renderer
 ```
+
+The `renderer` service runs Chromium with no network and talks to the worker
+over a Unix socket in the `render-socket` volume. Without it, pages that need
+JavaScript report `render_unavailable` and nothing is charged.
 
 Set `COMI_ADMIN_TOKEN` in `apps/backend/.env` to use the research routes, e.g.
 
@@ -143,10 +149,12 @@ ID-token claims `email` and `xms_edov`.
 | GET | `/v1/orgs/{id}/competitors[/{cid}]` | all (`?status=active\|archived\|all`) |
 | POST, PATCH | `/v1/orgs/{id}/competitors[/{cid}]` | Owner, Admin; competitor limit (409) |
 | DELETE | `/v1/orgs/{id}/competitors/{cid}` | Owner, Admin; archives the competitor and its watches |
-| GET | `/v1/orgs/{id}/watches[/{wid}]` | all |
+| GET | `/v1/orgs/{id}/watches[/{wid}]` | all; `render_status` is the outcome of the last check that needed the browser (`rendered`, `render_timeout`, `browser_seconds_exhausted`, …; null for plain HTML) |
 | POST | `/v1/orgs/{id}/watches` | Owner, Admin, Analyst; runs MON-01 URL safety + robots (422 if unsafe, disallowed or blocked); page limit, plan minimum interval, projected checks per cycle, one active watch per org/source/profile (409) |
 | PATCH | `/v1/orgs/{id}/watches/{wid}` | Owner, Admin, Analyst; `interval_seconds`, `status`: `paused`, `active` (resume, re-checks limits and projection), `archived` |
 | DELETE | `/v1/orgs/{id}/watches/{wid}` | Owner, Admin, Analyst; archives |
+| POST | `/v1/orgs/{id}/competitors/{cid}/discover` | Owner, Admin; 202 + `job_id`. Suggests pricing, product and changelog pages from the competitor's website (bounded crawl, robots respected, cost charged to the org). Never creates watches: approve a suggestion with `POST …/watches`. A queued job is reused; new crawls rate limited per org (429) |
+| GET | `/v1/orgs/{id}/competitors/{cid}/discover` | all; `?job_id=` or the latest job for the current website: `status` (`queued`, `completed`, `failed`), `reason`, `candidates` [`{url, page_type, score, reason}`] |
 | POST | `/v1/orgs/{id}/watches/{wid}/checks` | Owner, Admin, Analyst; reserves one logical check (409 `quota_exhausted`), queues it, returns 202 + `job_id`; rate limited per watch (429) |
 | GET | `/v1/orgs/{id}/events` | all; cursor pagination (`limit`, `cursor`), filters `type` (repeatable), `competitor_id`, `watch_id`, `since`, `until`, `min_confidence` |
 | GET | `/v1/orgs/{id}/events/{eid}` | all; before/after observation and extracted field with evidence location |
