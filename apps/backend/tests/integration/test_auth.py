@@ -113,6 +113,12 @@ def idp(api):
     app.dependency_overrides.pop(get_oidc, None)
 
 
+def test_configured_providers_are_listed(api, idp):
+    assert new_client().get("/v1/auth/providers").json() == ["google", "microsoft"]
+    app.dependency_overrides.pop(get_oidc)
+    assert new_client().get("/v1/auth/providers").json() == []  # test settings configure none
+
+
 def start(client, provider: str, link: bool = False):
     r = client.get(f"/v1/auth/{provider}/login", params={"link": "true"} if link else None)
     assert r.status_code == 302, r.text

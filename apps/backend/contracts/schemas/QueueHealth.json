@@ -1,0 +1,79 @@
+{
+  "properties": {
+    "due_now": {
+      "title": "Due Now",
+      "type": "integer"
+    },
+    "overdue": {
+      "title": "Overdue",
+      "type": "integer"
+    },
+    "oldest_overdue_seconds": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Oldest Overdue Seconds"
+    },
+    "grace_seconds": {
+      "title": "Grace Seconds",
+      "type": "integer"
+    },
+    "reservations_open": {
+      "title": "Reservations Open",
+      "type": "integer"
+    },
+    "stuck_reservations": {
+      "title": "Stuck Reservations",
+      "type": "integer"
+    },
+    "oldest_reservation_seconds": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Oldest Reservation Seconds"
+    },
+    "leased_runs": {
+      "title": "Leased Runs",
+      "type": "integer"
+    },
+    "outbox_pending": {
+      "title": "Outbox Pending",
+      "type": "integer"
+    },
+    "oldest_outbox_seconds": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Oldest Outbox Seconds"
+    }
+  },
+  "required": [
+    "due_now",
+    "overdue",
+    "oldest_overdue_seconds",
+    "grace_seconds",
+    "reservations_open",
+    "stuck_reservations",
+    "oldest_reservation_seconds",
+    "leased_runs",
+    "outbox_pending",
+    "oldest_outbox_seconds"
+  ],
+  "title": "QueueHealth",
+  "type": "object"
+}

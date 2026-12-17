@@ -1,0 +1,31 @@
+{
+  "properties": {
+    "source_id": {
+      "format": "uuid",
+      "title": "Source Id",
+      "type": "string"
+    },
+    "policy_status": {
+      "title": "Policy Status",
+      "type": "string"
+    },
+    "policy_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Policy Reason"
+    }
+  },
+  "required": [
+    "source_id",
+    "policy_status",
+    "policy_reason"
+  ],
+  "title": "SourceStateOut",
+  "type": "object"
+}

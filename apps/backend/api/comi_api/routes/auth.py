@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from comi_contracts.tenant import (
-    IdentityOut, LoginIn, MeOut, MembershipSummary, RegisterIn, VerifyEmailIn,
+    IdentityOut, LoginIn, MeOut, MembershipSummary, Provider, RegisterIn, VerifyEmailIn,
 )
 from comi_core.models import AuthSession, Membership, Organization, User, UserIdentity, utcnow
 from comi_core.settings import get_settings
@@ -42,6 +42,7 @@ def me_out(db: Session, user: User, csrf_token: str) -> MeOut:
     return MeOut(
         id=user.id, email=user.email, display_name=user.display_name,
         email_verified=user.email_verified_at is not None, has_password=user.password_hash is not None,
+        is_staff=user.is_staff,
         identities=[IdentityOut.model_validate(i) for i in identities],
         memberships=[MembershipSummary(org_id=o.id, org_name=o.name, role=m.role, status=m.status)
                      for m, o in memberships],
@@ -150,6 +151,12 @@ def _provider(oidc: OIDCRegistry, name: str):
     if provider is None:
         raise ApiError(404, "unknown_provider", f"sign-in provider {name!r} is not enabled")
     return provider
+
+
+@router.get("/providers", response_model=list[Provider])
+def providers(oidc: OIDCRegistry = Depends(get_oidc)):
+    """Sign-in providers configured on this deployment (for the sign-in page)."""
+    return oidc.names
 
 
 @router.get("/{provider}/login", status_code=302,

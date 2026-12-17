@@ -1,0 +1,99 @@
+{
+  "properties": {
+    "source_id": {
+      "format": "uuid",
+      "title": "Source Id",
+      "type": "string"
+    },
+    "canonical_url": {
+      "title": "Canonical Url",
+      "type": "string"
+    },
+    "host": {
+      "title": "Host",
+      "type": "string"
+    },
+    "policy_status": {
+      "title": "Policy Status",
+      "type": "string"
+    },
+    "policy_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Policy Reason"
+    },
+    "health_status": {
+      "title": "Health Status",
+      "type": "string"
+    },
+    "last_success_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Last Success At"
+    },
+    "active_watches": {
+      "title": "Active Watches",
+      "type": "integer"
+    },
+    "orgs_served": {
+      "title": "Orgs Served",
+      "type": "integer"
+    },
+    "runs": {
+      "title": "Runs",
+      "type": "integer"
+    },
+    "failed_runs": {
+      "title": "Failed Runs",
+      "type": "integer"
+    },
+    "render_ratio": {
+      "title": "Render Ratio",
+      "type": "number"
+    },
+    "retry_rate": {
+      "title": "Retry Rate",
+      "type": "number"
+    },
+    "cost_usd": {
+      "title": "Cost Usd",
+      "type": "string"
+    },
+    "shared_savings_usd": {
+      "title": "Shared Savings Usd",
+      "type": "string"
+    }
+  },
+  "required": [
+    "source_id",
+    "canonical_url",
+    "host",
+    "policy_status",
+    "policy_reason",
+    "health_status",
+    "last_success_at",
+    "active_watches",
+    "orgs_served",
+    "runs",
+    "failed_runs",
+    "render_ratio",
+    "retry_rate",
+    "cost_usd",
+    "shared_savings_usd"
+  ],
+  "title": "SourceCostRow",
+  "type": "object"
+}

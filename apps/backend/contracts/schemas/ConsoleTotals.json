@@ -1,0 +1,53 @@
+{
+  "properties": {
+    "runs": {
+      "title": "Runs",
+      "type": "integer"
+    },
+    "failed_runs": {
+      "title": "Failed Runs",
+      "type": "integer"
+    },
+    "cost_usd": {
+      "title": "Cost Usd",
+      "type": "string"
+    },
+    "allocated_usd": {
+      "title": "Allocated Usd",
+      "type": "string"
+    },
+    "unallocated_usd": {
+      "title": "Unallocated Usd",
+      "type": "string"
+    },
+    "render_ratio": {
+      "title": "Render Ratio",
+      "type": "number"
+    },
+    "retry_rate": {
+      "title": "Retry Rate",
+      "type": "number"
+    },
+    "shared_savings_usd": {
+      "title": "Shared Savings Usd",
+      "type": "string"
+    },
+    "deliveries": {
+      "title": "Deliveries",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "runs",
+    "failed_runs",
+    "cost_usd",
+    "allocated_usd",
+    "unallocated_usd",
+    "render_ratio",
+    "retry_rate",
+    "shared_savings_usd",
+    "deliveries"
+  ],
+  "title": "ConsoleTotals",
+  "type": "object"
+}

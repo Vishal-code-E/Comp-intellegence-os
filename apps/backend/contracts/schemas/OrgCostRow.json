@@ -1,0 +1,34 @@
+{
+  "properties": {
+    "org_id": {
+      "format": "uuid",
+      "title": "Org Id",
+      "type": "string"
+    },
+    "org_name": {
+      "title": "Org Name",
+      "type": "string"
+    },
+    "allocated_usd": {
+      "title": "Allocated Usd",
+      "type": "string"
+    },
+    "runs_served": {
+      "title": "Runs Served",
+      "type": "integer"
+    },
+    "checks_committed": {
+      "title": "Checks Committed",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "org_id",
+    "org_name",
+    "allocated_usd",
+    "runs_served",
+    "checks_committed"
+  ],
+  "title": "OrgCostRow",
+  "type": "object"
+}

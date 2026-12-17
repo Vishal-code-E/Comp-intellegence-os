@@ -200,6 +200,36 @@
         }
       }
     },
+    "/v1/auth/providers": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Providers",
+        "description": "Sign-in providers configured on this deployment (for the sign-in page).",
+        "operationId": "providers_v1_auth_providers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "google",
+                      "microsoft"
+                    ]
+                  },
+                  "type": "array",
+                  "title": "Response Providers V1 Auth Providers Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/auth/{provider}/login": {
       "get": {
         "tags": [
@@ -2094,42 +2124,35 @@
         }
       }
     },
-    "/v1/research/sources": {
-      "post": {
+    "/v1/admin/console": {
+      "get": {
         "tags": [
-          "research"
+          "admin"
         ],
-        "summary": "Create Source",
-        "operationId": "create_source_v1_research_sources_post",
+        "summary": "Console",
+        "description": "Cost by source and organization, render ratio, retry rate, shared-fetch\nsavings and queue health over the last ``days`` days.",
+        "operationId": "console_v1_admin_console_get",
         "parameters": [
           {
-            "name": "x-admin-token",
-            "in": "header",
+            "name": "days",
+            "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-Admin-Token"
+              "type": "integer",
+              "maximum": 366,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SourceCreate"
-              }
-            }
-          }
-        },
         "responses": {
-          "201": {
+          "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SourceOut"
+                  "$ref": "#/components/schemas/AdminConsoleOut"
                 }
               }
             }
@@ -2145,22 +2168,78 @@
             }
           }
         }
-      },
-      "get": {
+      }
+    },
+    "/v1/admin/sources/{source_id}/pause": {
+      "post": {
         "tags": [
-          "research"
+          "admin"
         ],
-        "summary": "List Sources",
-        "operationId": "list_sources_v1_research_sources_get",
+        "summary": "Pause Source",
+        "description": "Stop collecting from an approved source for every tenant. Its watches\nare not scheduled and manual checks are refused until resumed.",
+        "operationId": "pause_source_v1_admin_sources__source_id__pause_post",
         "parameters": [
           {
-            "name": "x-admin-token",
-            "in": "header",
-            "required": false,
+            "name": "source_id",
+            "in": "path",
+            "required": true,
             "schema": {
               "type": "string",
-              "default": "",
-              "title": "X-Admin-Token"
+              "format": "uuid",
+              "title": "Source Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourcePauseIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceStateOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/sources/{source_id}/resume": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Resume Source",
+        "operationId": "resume_source_v1_admin_sources__source_id__resume_post",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Id"
             }
           }
         ],
@@ -2170,11 +2249,71 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
+                  "$ref": "#/components/schemas/SourceStateOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/research/sources": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "summary": "List Sources",
+        "operationId": "list_sources_v1_research_sources_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
                   "items": {
                     "$ref": "#/components/schemas/SourceOut"
                   },
+                  "type": "array",
                   "title": "Response List Sources V1 Research Sources Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "research"
+        ],
+        "summary": "Create Source",
+        "operationId": "create_source_v1_research_sources_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceOut"
                 }
               }
             }
@@ -2208,16 +2347,6 @@
               "type": "string",
               "format": "uuid",
               "title": "Source Id"
-            }
-          },
-          {
-            "name": "x-admin-token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-Admin-Token"
             }
           }
         ],
@@ -2272,16 +2401,6 @@
               "default": 20,
               "title": "Limit"
             }
-          },
-          {
-            "name": "x-admin-token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-Admin-Token"
-            }
           }
         ],
         "responses": {
@@ -2329,16 +2448,6 @@
               "format": "uuid",
               "title": "Source Id"
             }
-          },
-          {
-            "name": "x-admin-token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-Admin-Token"
-            }
           }
         ],
         "responses": {
@@ -2376,39 +2485,17 @@
         ],
         "summary": "Costs",
         "operationId": "costs_v1_admin_costs_get",
-        "parameters": [
-          {
-            "name": "x-admin-token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-Admin-Token"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/CostRow"
                   },
+                  "type": "array",
                   "title": "Response Costs V1 Admin Costs Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -2423,34 +2510,12 @@
         ],
         "summary": "Admin Health",
         "operationId": "admin_health_v1_admin_health_get",
-        "parameters": [
-          {
-            "name": "x-admin-token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-Admin-Token"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
               }
             }
           }
@@ -2565,6 +2630,49 @@
           "effective_to"
         ],
         "title": "AddonHolding"
+      },
+      "AdminConsoleOut": {
+        "properties": {
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "window_days": {
+            "type": "integer",
+            "title": "Window Days"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ConsoleTotals"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceCostRow"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "orgs": {
+            "items": {
+              "$ref": "#/components/schemas/OrgCostRow"
+            },
+            "type": "array",
+            "title": "Orgs"
+          },
+          "queue": {
+            "$ref": "#/components/schemas/QueueHealth"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at",
+          "window_days",
+          "totals",
+          "sources",
+          "orgs",
+          "queue"
+        ],
+        "title": "AdminConsoleOut"
       },
       "BillingInfo": {
         "properties": {
@@ -2951,6 +3059,59 @@
         },
         "type": "object",
         "title": "CompetitorUpdate"
+      },
+      "ConsoleTotals": {
+        "properties": {
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "failed_runs": {
+            "type": "integer",
+            "title": "Failed Runs"
+          },
+          "cost_usd": {
+            "type": "string",
+            "title": "Cost Usd"
+          },
+          "allocated_usd": {
+            "type": "string",
+            "title": "Allocated Usd"
+          },
+          "unallocated_usd": {
+            "type": "string",
+            "title": "Unallocated Usd"
+          },
+          "render_ratio": {
+            "type": "number",
+            "title": "Render Ratio"
+          },
+          "retry_rate": {
+            "type": "number",
+            "title": "Retry Rate"
+          },
+          "shared_savings_usd": {
+            "type": "string",
+            "title": "Shared Savings Usd"
+          },
+          "deliveries": {
+            "type": "integer",
+            "title": "Deliveries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs",
+          "failed_runs",
+          "cost_usd",
+          "allocated_usd",
+          "unallocated_usd",
+          "render_ratio",
+          "retry_rate",
+          "shared_savings_usd",
+          "deliveries"
+        ],
+        "title": "ConsoleTotals"
       },
       "CostRow": {
         "properties": {
@@ -4098,6 +4259,11 @@
             "type": "boolean",
             "title": "Has Password"
           },
+          "is_staff": {
+            "type": "boolean",
+            "title": "Is Staff",
+            "default": false
+          },
           "identities": {
             "items": {
               "$ref": "#/components/schemas/IdentityOut"
@@ -4378,6 +4544,40 @@
           "evidence_ref"
         ],
         "title": "ObservationOut"
+      },
+      "OrgCostRow": {
+        "properties": {
+          "org_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Org Id"
+          },
+          "org_name": {
+            "type": "string",
+            "title": "Org Name"
+          },
+          "allocated_usd": {
+            "type": "string",
+            "title": "Allocated Usd"
+          },
+          "runs_served": {
+            "type": "integer",
+            "title": "Runs Served"
+          },
+          "checks_committed": {
+            "type": "integer",
+            "title": "Checks Committed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "org_id",
+          "org_name",
+          "allocated_usd",
+          "runs_served",
+          "checks_committed"
+        ],
+        "title": "OrgCostRow"
       },
       "OrgCreate": {
         "properties": {
@@ -5065,6 +5265,85 @@
         ],
         "title": "ProposedWatch"
       },
+      "QueueHealth": {
+        "properties": {
+          "due_now": {
+            "type": "integer",
+            "title": "Due Now"
+          },
+          "overdue": {
+            "type": "integer",
+            "title": "Overdue"
+          },
+          "oldest_overdue_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Overdue Seconds"
+          },
+          "grace_seconds": {
+            "type": "integer",
+            "title": "Grace Seconds"
+          },
+          "reservations_open": {
+            "type": "integer",
+            "title": "Reservations Open"
+          },
+          "stuck_reservations": {
+            "type": "integer",
+            "title": "Stuck Reservations"
+          },
+          "oldest_reservation_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Reservation Seconds"
+          },
+          "leased_runs": {
+            "type": "integer",
+            "title": "Leased Runs"
+          },
+          "outbox_pending": {
+            "type": "integer",
+            "title": "Outbox Pending"
+          },
+          "oldest_outbox_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Outbox Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "due_now",
+          "overdue",
+          "oldest_overdue_seconds",
+          "grace_seconds",
+          "reservations_open",
+          "stuck_reservations",
+          "oldest_reservation_seconds",
+          "leased_runs",
+          "outbox_pending",
+          "oldest_outbox_seconds"
+        ],
+        "title": "QueueHealth"
+      },
       "RegisterIn": {
         "properties": {
           "email": {
@@ -5203,6 +5482,105 @@
           "min_interval_to_fit"
         ],
         "title": "ShortfallOptions"
+      },
+      "SourceCostRow": {
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Id"
+          },
+          "canonical_url": {
+            "type": "string",
+            "title": "Canonical Url"
+          },
+          "host": {
+            "type": "string",
+            "title": "Host"
+          },
+          "policy_status": {
+            "type": "string",
+            "title": "Policy Status"
+          },
+          "policy_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Reason"
+          },
+          "health_status": {
+            "type": "string",
+            "title": "Health Status"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "active_watches": {
+            "type": "integer",
+            "title": "Active Watches"
+          },
+          "orgs_served": {
+            "type": "integer",
+            "title": "Orgs Served"
+          },
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "failed_runs": {
+            "type": "integer",
+            "title": "Failed Runs"
+          },
+          "render_ratio": {
+            "type": "number",
+            "title": "Render Ratio"
+          },
+          "retry_rate": {
+            "type": "number",
+            "title": "Retry Rate"
+          },
+          "cost_usd": {
+            "type": "string",
+            "title": "Cost Usd"
+          },
+          "shared_savings_usd": {
+            "type": "string",
+            "title": "Shared Savings Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_id",
+          "canonical_url",
+          "host",
+          "policy_status",
+          "policy_reason",
+          "health_status",
+          "last_success_at",
+          "active_watches",
+          "orgs_served",
+          "runs",
+          "failed_runs",
+          "render_ratio",
+          "retry_rate",
+          "cost_usd",
+          "shared_savings_usd"
+        ],
+        "title": "SourceCostRow"
       },
       "SourceCreate": {
         "properties": {
@@ -5348,6 +5726,52 @@
           "latest_observation_id"
         ],
         "title": "SourceOut"
+      },
+      "SourcePauseIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "SourcePauseIn"
+      },
+      "SourceStateOut": {
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Id"
+          },
+          "policy_status": {
+            "type": "string",
+            "title": "Policy Status"
+          },
+          "policy_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_id",
+          "policy_status",
+          "policy_reason"
+        ],
+        "title": "SourceStateOut"
       },
       "SubscriptionOut": {
         "properties": {

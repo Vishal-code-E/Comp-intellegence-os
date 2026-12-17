@@ -1,0 +1,310 @@
+{
+  "$defs": {
+    "ConsoleTotals": {
+      "properties": {
+        "runs": {
+          "title": "Runs",
+          "type": "integer"
+        },
+        "failed_runs": {
+          "title": "Failed Runs",
+          "type": "integer"
+        },
+        "cost_usd": {
+          "title": "Cost Usd",
+          "type": "string"
+        },
+        "allocated_usd": {
+          "title": "Allocated Usd",
+          "type": "string"
+        },
+        "unallocated_usd": {
+          "title": "Unallocated Usd",
+          "type": "string"
+        },
+        "render_ratio": {
+          "title": "Render Ratio",
+          "type": "number"
+        },
+        "retry_rate": {
+          "title": "Retry Rate",
+          "type": "number"
+        },
+        "shared_savings_usd": {
+          "title": "Shared Savings Usd",
+          "type": "string"
+        },
+        "deliveries": {
+          "title": "Deliveries",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "runs",
+        "failed_runs",
+        "cost_usd",
+        "allocated_usd",
+        "unallocated_usd",
+        "render_ratio",
+        "retry_rate",
+        "shared_savings_usd",
+        "deliveries"
+      ],
+      "title": "ConsoleTotals",
+      "type": "object"
+    },
+    "OrgCostRow": {
+      "properties": {
+        "org_id": {
+          "format": "uuid",
+          "title": "Org Id",
+          "type": "string"
+        },
+        "org_name": {
+          "title": "Org Name",
+          "type": "string"
+        },
+        "allocated_usd": {
+          "title": "Allocated Usd",
+          "type": "string"
+        },
+        "runs_served": {
+          "title": "Runs Served",
+          "type": "integer"
+        },
+        "checks_committed": {
+          "title": "Checks Committed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "org_id",
+        "org_name",
+        "allocated_usd",
+        "runs_served",
+        "checks_committed"
+      ],
+      "title": "OrgCostRow",
+      "type": "object"
+    },
+    "QueueHealth": {
+      "properties": {
+        "due_now": {
+          "title": "Due Now",
+          "type": "integer"
+        },
+        "overdue": {
+          "title": "Overdue",
+          "type": "integer"
+        },
+        "oldest_overdue_seconds": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Oldest Overdue Seconds"
+        },
+        "grace_seconds": {
+          "title": "Grace Seconds",
+          "type": "integer"
+        },
+        "reservations_open": {
+          "title": "Reservations Open",
+          "type": "integer"
+        },
+        "stuck_reservations": {
+          "title": "Stuck Reservations",
+          "type": "integer"
+        },
+        "oldest_reservation_seconds": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Oldest Reservation Seconds"
+        },
+        "leased_runs": {
+          "title": "Leased Runs",
+          "type": "integer"
+        },
+        "outbox_pending": {
+          "title": "Outbox Pending",
+          "type": "integer"
+        },
+        "oldest_outbox_seconds": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Oldest Outbox Seconds"
+        }
+      },
+      "required": [
+        "due_now",
+        "overdue",
+        "oldest_overdue_seconds",
+        "grace_seconds",
+        "reservations_open",
+        "stuck_reservations",
+        "oldest_reservation_seconds",
+        "leased_runs",
+        "outbox_pending",
+        "oldest_outbox_seconds"
+      ],
+      "title": "QueueHealth",
+      "type": "object"
+    },
+    "SourceCostRow": {
+      "properties": {
+        "source_id": {
+          "format": "uuid",
+          "title": "Source Id",
+          "type": "string"
+        },
+        "canonical_url": {
+          "title": "Canonical Url",
+          "type": "string"
+        },
+        "host": {
+          "title": "Host",
+          "type": "string"
+        },
+        "policy_status": {
+          "title": "Policy Status",
+          "type": "string"
+        },
+        "policy_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Policy Reason"
+        },
+        "health_status": {
+          "title": "Health Status",
+          "type": "string"
+        },
+        "last_success_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Success At"
+        },
+        "active_watches": {
+          "title": "Active Watches",
+          "type": "integer"
+        },
+        "orgs_served": {
+          "title": "Orgs Served",
+          "type": "integer"
+        },
+        "runs": {
+          "title": "Runs",
+          "type": "integer"
+        },
+        "failed_runs": {
+          "title": "Failed Runs",
+          "type": "integer"
+        },
+        "render_ratio": {
+          "title": "Render Ratio",
+          "type": "number"
+        },
+        "retry_rate": {
+          "title": "Retry Rate",
+          "type": "number"
+        },
+        "cost_usd": {
+          "title": "Cost Usd",
+          "type": "string"
+        },
+        "shared_savings_usd": {
+          "title": "Shared Savings Usd",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_id",
+        "canonical_url",
+        "host",
+        "policy_status",
+        "policy_reason",
+        "health_status",
+        "last_success_at",
+        "active_watches",
+        "orgs_served",
+        "runs",
+        "failed_runs",
+        "render_ratio",
+        "retry_rate",
+        "cost_usd",
+        "shared_savings_usd"
+      ],
+      "title": "SourceCostRow",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "generated_at": {
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+    },
+    "window_days": {
+      "title": "Window Days",
+      "type": "integer"
+    },
+    "totals": {
+      "$ref": "#/$defs/ConsoleTotals"
+    },
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/SourceCostRow"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "orgs": {
+      "items": {
+        "$ref": "#/$defs/OrgCostRow"
+      },
+      "title": "Orgs",
+      "type": "array"
+    },
+    "queue": {
+      "$ref": "#/$defs/QueueHealth"
+    }
+  },
+  "required": [
+    "generated_at",
+    "window_days",
+    "totals",
+    "sources",
+    "orgs",
+    "queue"
+  ],
+  "title": "AdminConsoleOut",
+  "type": "object"
+}

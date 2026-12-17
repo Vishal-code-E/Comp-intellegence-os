@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from comi_api import errors, idempotency
 from comi_api.deps import get_session
-from comi_api.routes import auth, competitors, events, orgs, research, subscription, watches
+from comi_api.routes import admin, auth, competitors, events, orgs, research, subscription, watches
 
 app = FastAPI(title="Comi API", version="0.2.0")
 errors.install(app)
@@ -41,5 +41,5 @@ def health(session: Session = Depends(get_session)) -> dict[str, str]:
     return {"status": "ok"}
 
 
-for module in (auth, orgs, subscription, competitors, watches, events, research):
+for module in (auth, orgs, subscription, competitors, watches, events, admin, research):
     app.include_router(module.router)

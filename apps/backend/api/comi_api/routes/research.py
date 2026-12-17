@@ -1,13 +1,12 @@
-"""Research and admin routes (R&D prototype), guarded by the shared
-COMI_ADMIN_TOKEN. Unchanged by DEV-01; tenant routes live beside this."""
+"""Research and admin routes (R&D prototype), for platform staff: a staff
+session or the shared COMI_ADMIN_TOKEN (see routes/admin.py)."""
 
 from __future__ import annotations
 
-import hmac
 import statistics
 import uuid
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -19,20 +18,13 @@ from comi_core.models import ChangeEvent, ExtractedField, FetchRun, Observation,
 from comi_core.settings import get_settings
 from comi_worker.safety import UnsafeURLError
 from comi_api.deps import get_session
+from comi_api.routes.admin import require_staff
 from comi_api.dispatch import collectors as _collectors
 
 router = APIRouter(tags=["research"])
 
 
-def require_admin(x_admin_token: str = Header(default="")) -> None:
-    expected = get_settings().admin_token
-    if not expected:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "admin routes disabled")
-    if not hmac.compare_digest(x_admin_token.encode(), expected.encode()):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "forbidden")
-
-
-admin = [Depends(require_admin)]
+admin = [Depends(require_staff)]
 
 
 @router.post("/v1/research/sources", response_model=SourceOut, status_code=201, dependencies=admin)

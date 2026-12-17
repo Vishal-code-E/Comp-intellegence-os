@@ -110,6 +110,7 @@ class PolicyStatus(str, enum.Enum):
     disallowed = "disallowed"  # robots.txt or site policy says no
     blocked = "blocked"  # explicit blocking / CAPTCHA observed
     unsupported = "unsupported"  # e.g. needs login or unsupported content
+    paused = "paused"  # stopped by platform staff (operator console)
 
 
 class SourceHealth(str, enum.Enum):
@@ -211,6 +212,8 @@ class User(Base):
     # argon2id hash; NULL for accounts created by SSO (no password).
     password_hash: Mapped[str | None] = mapped_column(Text)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Platform staff (operator console). Granted only by an operator, never via the API.
+    is_staff: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     created_at: Mapped[datetime] = _ts()
     __table_args__ = (CheckConstraint("status IN ('active', 'disabled')", name="status_valid"),)
 

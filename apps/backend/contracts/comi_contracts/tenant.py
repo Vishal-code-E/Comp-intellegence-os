@@ -75,6 +75,7 @@ class MeOut(BaseModel):
     display_name: str | None
     email_verified: bool
     has_password: bool
+    is_staff: bool = False  # may open the admin cost console
     identities: list[IdentityOut]
     memberships: list[MembershipSummary]
     # Echo in X-CSRF-Token on every POST/PATCH/PUT/DELETE.

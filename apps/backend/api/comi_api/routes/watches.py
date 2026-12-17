@@ -4,7 +4,7 @@ quota-reserved manual checks."""
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Request
@@ -33,12 +33,46 @@ router = APIRouter(prefix="/v1/orgs/{org_id}/watches", tags=["watches"])
 RENDER_PROFILE = "http"
 
 
-def watch_out(w: Watch, src: PublicSource) -> WatchOut:
+STALE_GRACE = timedelta(hours=1)
+RENDER_REASONS = {
+    "no_browser_allowance": "This page requires browser rendering. Your plan has no browser allowance.",
+    "browser_seconds_exhausted": "The workspace has used its browser allowance for this cycle.",
+    "source_cost_cap_reached": "This page has reached its daily rendering cost limit.",
+    "render_blocked": "Browser rendering was blocked by the site or its collection policy.",
+    "render_timeout": "Browser rendering timed out.",
+    "render_request_limit": "Browser rendering reached its request or transfer limit.",
+    "render_unavailable": "Browser rendering is temporarily unavailable.",
+    "render_failed": "The browser could not render this page.",
+    "render_content_unavailable": "The browser rendered the page, but no watchable content was found.",
+}
+
+
+def display_status(w: Watch, src: PublicSource, now: datetime) -> tuple[str, str | None]:
+    """The watch state shown to tenants (spec Section 08). Stored states are
+    kept; a running watch is reported as ``paused`` while an operator has
+    paused its source, ``failed`` while its source keeps failing, and
+    ``stale`` when no check has succeeded for two intervals plus an hour."""
+    if w.status not in ("active", "baseline_pending"):
+        return w.status, w.status_reason
+    if src.policy_status == "paused":
+        return "paused", src.policy_reason
+    if w.render_status in RENDER_REASONS:
+        return "failed", RENDER_REASONS[w.render_status]
+    if src.health_status == "failing":
+        return "failed", "recent checks of this page failed; we keep retrying on schedule"
+    since = src.last_success_at or w.created_at
+    if now - since > 2 * timedelta(seconds=w.interval_seconds) + STALE_GRACE:
+        return "stale", "no successful check for more than two intervals"
+    return w.status, w.status_reason
+
+
+def watch_out(w: Watch, src: PublicSource, now: datetime | None = None) -> WatchOut:
+    state, reason = display_status(w, src, now or utcnow())
     return WatchOut(
         id=w.id, competitor_id=w.competitor_id, source_id=w.source_id, url=src.canonical_url,
-        render_profile=w.render_profile, interval_seconds=w.interval_seconds, status=w.status,
+        render_profile=w.render_profile, interval_seconds=w.interval_seconds, status=state,
         rendered=w.rendered, render_status=w.render_status,
-        status_reason=w.status_reason, next_due_at=w.next_due_at, last_checked_at=w.last_checked_at,
+        status_reason=reason, next_due_at=w.next_due_at, last_checked_at=w.last_checked_at,
         last_success_at=src.last_success_at, source_policy_status=src.policy_status,
         source_health_status=src.health_status, created_at=w.created_at,
     )
