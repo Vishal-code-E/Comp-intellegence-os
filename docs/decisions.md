@@ -150,13 +150,123 @@ founder/engineering decision.
   check per source at a time) so the budget transaction, which runs on a
   second connection, can insert rows that reference the source.
 
+## Billing (DEV-05, Stripe test mode)
+
+- **Provider seam.** Routes call `BillingGateway`; everything Stripe-specific
+  is in `comi_worker/stripe_billing.py`, and the only code that calls Stripe
+  is `SdkStripeApi` (the official SDK). Tests swap in a fake API but use the
+  real webhook verification. With no key, billing answers 503; a live key
+  (`sk_live_`/`rk_live_`) stops the API at startup, and live-mode events are
+  ignored.
+- **Prices.** `COMI_STRIPE_PRICES` maps each provider price ID to a plan or
+  add-on *version*. The mapping is recorded in `provider_prices` and a price
+  never changes target, so retired prices keep resolving. An unmapped price
+  fails the event (stored, retried) instead of guessing.
+- **Webhooks.** The signature and a 5-minute replay window are checked with
+  Stripe's library before anything is stored. Each event is stored once
+  (`billing_events`, unique per event ID, with its body) and processed at
+  most once under a row lock; failures are recorded and answered with 500 so
+  Stripe redelivers, and `comi.retry_billing_events` retries them.
+  Processing uses only the event body; no API call is needed.
+- **Order.** Subscription events are applied as whole snapshots and ordered
+  by event time (`subscriptions.provider_synced_at`). An older snapshot is
+  ignored and a repeat changes nothing. Snapshots read from Stripe's API
+  (after an upgrade, or by the hourly `comi.reconcile_billing`) are stamped
+  with our clock rounded down to the second, because event times are whole
+  seconds. Invoices are tracked per invoice (`billing_invoices`), and `paid`
+  is final, so a late "payment failed" for a paid invoice changes nothing.
+- **Entitlements follow verified provider state only.** Checkout completion
+  links the Stripe IDs, but the plan changes only when a subscription
+  snapshot is `active`/`trialing`/`past_due` (`incomplete` is ignored).
+  Add-on entitlements are made equal to the subscription's add-on item
+  quantities (end-dated and re-granted, never edited). On a
+  Stripe-managed subscription, add-ons granted any other way are replaced
+  by the provider's quantities.
+- **Upgrades** on a live subscription change the plan item now with
+  `proration_behavior=always_invoice` and `payment_behavior=pending_if_incomplete`.
+  Stripe applies the change only once it is paid, and our limits change
+  from Stripe's response. If the payment needs the customer (e.g. 3-D
+  Secure), the hosted invoice URL is returned and nothing changes. Without a
+  subscription, upgrades and add-ons go through Checkout.
+- **Downgrades** keep the Step 2 selection flow. With a live subscription a
+  Stripe subscription schedule switches the price at the period end with no
+  proration, carrying add-ons over; cancelling the change releases the
+  schedule. When Stripe's snapshot shows the lower plan, our scheduled change
+  (with the owner's selection) is applied. A lower plan that arrives without
+  one (e.g. changed in the Stripe dashboard) is applied at once with the
+  disclosed rule and audited as `billing.provider_initiated_downgrade`,
+  since Stripe already charges the lower price.
+- **Payment failure.** Grace starts at the first failure of the oldest
+  unpaid invoice (or when Stripe reports `past_due`) and lasts
+  `COMI_PAYMENT_GRACE_DAYS` (7). During grace checks run and every page shows
+  a banner. After it, and when the subscription is canceled or paused, new
+  scheduled checks, manual checks and discovery stop (409 `billing_paused`).
+  Reads, data, members and watches are kept, and paying the invoice resumes
+  them. Grace start and recovery are audited and written to the outbox.
+- **One live subscription per org.** A second live Stripe subscription for
+  the same org is not merged: it is ignored, audited and sent to the outbox
+  for staff to resolve.
+- **Card data** is only entered on Stripe-hosted pages (Checkout, Portal,
+  hosted invoice). The API never receives it, and webhook bodies are not
+  logged. Stored event bodies do contain the billing email and name that
+  Stripe includes in invoices; their retention is open (below).
+- **Portal.** Its plan switching must be turned off in Stripe settings
+  (README) so downgrades keep the selection flow. Payment methods, invoices
+  and cancellation stay there.
+- **Not verified against Stripe.** No Stripe test account was available
+  while building this, so the request parameters (Checkout, subscription
+  update, subscription schedules with `duration`) are tested against a fake
+  only. Do one end-to-end run with `stripe listen` and test cards before
+  relying on it.
+
+## Operator cost console economics
+
+- **Revenue** is the sum of paid invoices in the window, tax excluded
+  (`total - total_excluding_tax`), integer minor units, USD only (others are
+  counted, not converted). **Cost** is the resource ledger's estimate
+  allocated to the organization, renders included and shown separately.
+  **Gross margin** is revenue minus cost, as a percentage of revenue (none
+  without revenue). Payment fees, refunds, support and other costs are not
+  included yet, so this is an upper bound.
+- **Cost by plan** groups organizations by their latest subscription's plan.
+- **Cost alert**: an organization's allocated cost since its current cycle
+  started is above `COMI_COST_ALERT_SHARE_PCT` (20%) of its monthly price
+  (plan plus add-on units). It is shown live in the console and queued once
+  per organization and cycle as `admin.cost_alert` by `comi.cost_alerts`
+  (hourly). Delivering outbox messages (email, chat) is not built.
+- **Audit.** Pausing and resuming a source both require a reason and are
+  audited with the actor (staff user, or the admin token) and request ID.
+  Reading the console is not audited.
+
 ## Not built yet (deferred by plan)
-- Research/admin routes still use the shared admin token (no staff role).
-- Billing checkout/webhooks (interface only), add-on purchase endpoint,
-  history limits on the feed, delivery of `usage.alert` and
-  `subscription.plan_changed` outbox messages.
+
 - Discovery UI in the web app; product and changelog extraction; gzip
   sitemaps; renderer pool (one page at a time per container today).
-- Billing, digests,
-  S3/R2 evidence storage and retention pruning, web dashboard beyond a
-  placeholder page.
+- Delivery of outbox messages (`usage.alert`, `subscription.plan_changed`,
+  `billing.*`, `admin.cost_alert`), digests, history limits on the feed.
+- S3/R2 evidence storage and retention pruning.
+- Trial expiry: a trial without a Stripe subscription keeps rolling over;
+  it should pause checks when the trial ends.
+- Browser e2e (Playwright) runs of the web app; specs exist, not run.
+
+## Open before taking real payments (go-live checklist)
+
+- **Tax**: no tax handling. Decide on Stripe Tax (or another approach),
+  registrations, and tax IDs on invoices; prices are tax-exclusive today.
+- **Invoicing**: Stripe's invoices and receipts only. No invoices for
+  annual or enterprise contracts, no credit notes, no company details or
+  tax IDs collected.
+- **Refunds and disputes**: not handled. Refunds, credit notes and
+  `charge.dispute.*` events are not processed, and revenue is not reduced
+  by them, so margins would overstate.
+- **Payment fees**: not deducted from revenue in margins.
+- **Billing data retention**: stored webhook bodies contain billing contact
+  details; set a retention period and pruning job.
+- **Go-live steps**: run a full test-mode pass with `stripe listen` and test
+  cards (success, 3-D Secure, failed renewal, recovery, cancellation,
+  downgrade at period end); create live products and prices and map them;
+  configure the live webhook endpoint and secret; turn off portal plan
+  switching; set the dunning (smart retries) and cancellation settings to
+  match the 7-day grace; review terms, refund and cancellation policies;
+  security review of the webhook endpoint; then allow live keys (today they
+  are refused in code).

@@ -44,6 +44,8 @@ frontend commands (`npm`) run from `apps/frontend`.
 | Plans, add-ons, effective limits, projected checks, usage alerts, downgrades, browser/cost guardrails | `comi_worker/plans.py`, `projection.py`, `alerts.py`, `lifecycle.py`, `guardrails.py`, `comi_api/routes/subscription.py` |
 | MON-02 page discovery: sitemaps, robots sitemaps, RSS/Atom, navigation, common paths; ranked suggestions with reasons | `discovery.py`, `comi_api/routes/competitors.py` |
 | Browser rendering for JavaScript-only pages: isolated network-less Chromium, per-page limits, browser-seconds budget, per-render ledger | `render.py`, `render_check.py`, `browser_worker.py`, `Dockerfile.renderer` |
+| Billing (Stripe, test mode): hosted Checkout, Customer Portal, add-ons, prorated upgrades, cycle-end downgrades, verified idempotent webhooks, payment grace then paused checks | `comi_worker/billing.py`, `stripe_billing.py`, `comi_api/routes/billing.py` |
+| Operator cost console: cost by source, organization and plan (render cost separate), revenue and gross margin, retry rate, shared savings, queue health, cost alerts, audited source pause/resume | `comi_api/routes/admin.py`, `comi_worker/economics.py`, web `/admin` |
 
 ## Develop in VS Code
 
@@ -87,6 +89,26 @@ docker compose up api worker beat fixtures renderer
 The `renderer` service runs Chromium with no network and talks to the worker
 over a Unix socket in the `render-socket` volume. Without it, pages that need
 JavaScript report `render_unavailable` and nothing is charged.
+
+### Billing in Stripe test mode (optional)
+
+Billing stays off (503 `billing_not_configured`) until a **test-mode** key is
+set; a live key is refused at startup. In `apps/backend/.env`:
+
+1. `COMI_STRIPE_SECRET_KEY=sk_test_...` (Stripe dashboard, test mode).
+2. Create one recurring monthly price per plan and add-on in Stripe, and map
+   each to its plan or add-on version:
+   `COMI_STRIPE_PRICES=price_..=plan:starter@1,price_..=plan:growth@1,price_..=plan:business@1,price_..=plan:agency@1,price_..=addon:extra_seat@1,price_..=addon:page_slots_25@1,price_..=addon:checks_1000@1`.
+   Entitlements come from the plan/add-on version, never from the price.
+3. Forward webhooks and copy the signing secret it prints into
+   `COMI_STRIPE_WEBHOOK_SECRET`:
+   `stripe listen --forward-to localhost:8001/v1/webhooks/billing --events checkout.session.completed,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed`
+4. In the Customer Portal settings, turn **off** plan switching (keep payment
+   methods, invoices and cancellation), so downgrades go through the app's
+   selection flow.
+
+Pay with Stripe's test cards (e.g. `4242 4242 4242 4242`); card details are
+only ever entered on Stripe's pages.
 
 Set `COMI_ADMIN_TOKEN` in `apps/backend/.env` to use the research routes, e.g.
 
@@ -189,11 +211,45 @@ Contracts: `apps/backend/contracts/comi_contracts/plans.py`.
 | GET | `/v1/plans` | any signed-in user; latest version of each plan and add-on |
 | GET | `/v1/orgs/{id}/usage` | all; seats (members + pending invites), active pages, competitors, checks committed / reserved / remaining / percent, projected checks per cycle, projected exhaustion date, next reset, alerts sent, browser seconds |
 | POST | `/v1/orgs/{id}/usage/preview` | all; read-only what-if: `add: [{interval_seconds, count}]`, `changes: [{watch_id, interval_seconds?, status?}]` → projected checks for this and the next cycle, shortfall, page check, interval violations, and options (checks to cut, add-on packs and price, max new watches, smallest whole-hour interval that fits) |
-| GET | `/v1/orgs/{id}/subscription` | all; plan with features, status, cycle (with its real length), grace period, add-ons, effective limits, scheduled plan change (with what it would do), billing availability |
+| GET | `/v1/orgs/{id}/subscription` | all; plan with features, status, cycle (with its real length), grace period, add-ons, effective limits, scheduled plan change (with what it would do), and `billing`: provider, whether a live subscription and portal exist, state `ok` / `grace` / `paused` with reason and message, payment grace end, cancel at period end |
 | POST | `/v1/orgs/{id}/subscription/plan-change/preview` | Owner, Admin; what a plan change would keep, pause, slow, suspend and revoke |
-| POST | `/v1/orgs/{id}/subscription/plan-change` | Owner; `{plan_code, plan_version?, keep_watch_ids?, keep_member_ids?}`. Downgrade → 201, scheduled for cycle end (replaces an earlier one). Upgrade → 202 `checkout_url` via the billing gateway (503 `billing_not_configured` until one exists) |
-| DELETE | `/v1/orgs/{id}/subscription/plan-change` | Owner; cancels the scheduled change |
+| POST | `/v1/orgs/{id}/subscription/plan-change` | Owner; `{plan_code, plan_version?, keep_watch_ids?, keep_member_ids?}`. Downgrade → 201, scheduled for cycle end (replaces an earlier one; with a live subscription Stripe switches the price at the same boundary). Upgrade → `CheckoutOut`: 200 `applied` (live subscription, prorated, paid now), 202 `action_required` + hosted invoice URL (payment needs the customer), or 202 `redirect` + Checkout URL (no subscription yet). 503 `billing_not_configured` without a provider |
+| DELETE | `/v1/orgs/{id}/subscription/plan-change` | Owner; cancels the scheduled change (and the provider's schedule) |
 | PATCH | `/v1/orgs/{id}/members/{uid}` | Owner, Admin; `status` `active` (re-checks the seat limit) / `suspended`, `role` (non-owners) |
+
+### Billing (DEV-05)
+
+Contracts: `plans.py` (`CheckoutIn`, `CheckoutOut`, `AddonPurchaseIn`, `PortalOut`, `WebhookAck`, `BillingInfo`).
+
+| Method | Path | Roles |
+|---|---|---|
+| POST | `/v1/orgs/{id}/billing/checkout` | Owner; `{plan_code?, plan_version?, addons?: {code: qty}}` → 202 `redirect` to Stripe Checkout (plan defaults to the current one). 409 `subscription_exists` when a live subscription exists |
+| POST | `/v1/orgs/{id}/billing/addons` | Owner; `{code, quantity 1–50}`. Live subscription: 200 `applied` (prorated, paid) or 202 `action_required`; otherwise 202 `redirect` to Checkout for the current plan plus the add-on |
+| POST | `/v1/orgs/{id}/billing/portal` | Owner; Stripe Customer Portal URL (payment method, invoices, cancellation). 409 `no_billing_account` before the first checkout |
+| POST | `/v1/webhooks/billing` | Stripe only; `Stripe-Signature` verified (5-minute replay window) before anything is stored. 400 `invalid_signature`; 200 `{status, outcome, duplicate}`; 500 when stored but not processed (Stripe redelivers) |
+
+While billing pauses an organization (payment overdue past
+`COMI_PAYMENT_GRACE_DAYS`, or subscription canceled), manual checks and
+discovery answer 409 `billing_paused`, the scheduler skips its watches, and
+watches show as `paused` with the reason. Reads, data and members are kept.
+
+### Operator console (platform staff)
+
+Contracts: `admin.py`. Access needs a signed-in user with `users.is_staff`
+(granted by an operator in the database, never through the API; tenant
+roles, Owner included, grant nothing) or the `x-admin-token` header. Session
+changes need the CSRF header. Every pause and resume is written to
+`audit_logs` with its reason.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/v1/admin/console?days=30` | cost by source (render cost, render ratio, retry rate, shared savings), by organization (plan, revenue, cost, render cost, gross margin, cycle cost against the monthly price, cost alert) and by plan; totals; cost alerts above `COMI_COST_ALERT_SHARE_PCT`; queue health |
+| POST | `/v1/admin/sources/{source_id}/pause` | `{reason}`; stops collection for every tenant (watches show `paused`) |
+| POST | `/v1/admin/sources/{source_id}/resume` | `{reason}` |
+
+Revenue is paid Stripe invoices, tax excluded, USD only; cost is the
+resource ledger's estimate. `comi.cost_alerts` (hourly) also queues one
+`admin.cost_alert` outbox message per organization and cycle.
 
 How the limits work:
 
@@ -234,9 +290,11 @@ How the limits work:
   `COMI_SOURCE_DAILY_COST_CAP_MINOR`). They are ready for the browser queue to
   call, which is not built yet.
 - **Money** is integer minor units (US cents) everywhere.
-- **Billing** is an interface only (`comi_api.billing.BillingGateway`). A
-  provider adapter will provide checkout and verified webhooks that call
-  `lifecycle.apply_now` and `plans.grant_addon`.
+- **Billing** goes through `comi_api.billing.BillingGateway`; the Stripe
+  adapter (`comi_worker.stripe_billing`) applies verified provider state
+  with `comi_worker.billing.sync_subscription`, which calls
+  `lifecycle.apply_now` / `apply_change` and keeps add-on entitlements equal
+  to the subscription's add-on quantities. See docs/decisions.md.
 
 **Downgrades** take effect at the end of the cycle, applied by
 `comi.roll_over_subscriptions` (every 5 minutes), which also advances cycles.
@@ -317,7 +375,7 @@ Step 2 (plans, quotas, usage):
     exhaustion date instead.
 17. **Downgrade vs. upgrade** is decided by price: a cheaper or equal-price
     plan is a downgrade scheduled for cycle end; a dearer one needs payment
-    first. Mid-cycle proration is left to the billing provider.
+    first. Stripe prorates upgrades and add-ons (`always_invoice`).
 18. **Downgrade rule details the spec leaves open**: role order for seats,
     oldest-first for pages, blocked watches last, slowing too-fast watches
     rather than pausing them, revoking excess invites, and a 14-day grace
@@ -326,8 +384,9 @@ Step 2 (plans, quotas, usage):
 19. **A downgrade selection is re-checked at apply time.** If watches or
     members changed after scheduling, the saved selection is trimmed by the
     same rule rather than failing the renewal.
-20. **Add-ons stay** across plan changes until ended. Selling add-ons needs
-    billing, so they are granted by `plans.grant_addon` only (no endpoint yet).
+20. **Add-ons stay** across plan changes until ended. They are recurring
+    monthly subscription items; their entitlements follow the quantities on
+    the Stripe subscription.
 21. **Browser seconds per plan** (Starter 1,080, Growth 7,200, Business
     21,600, Agency 43,200 per cycle) are our placeholders. Section 06 asks for a
     finite ceiling but gives no number. A shared run counts in full against
