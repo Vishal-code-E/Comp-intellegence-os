@@ -12,10 +12,11 @@ treated as permission to collect; terms review is recorded separately.
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.robotparser import RobotFileParser
 
-from comi_worker.fetch import Outcome, SafeFetcher
+from comi_worker.fetch import FetchResult, Outcome, SafeFetcher
 from comi_worker.safety import normalize_url
 
 ROBOTS_MAX_BYTES = 500_000  # RFC 9309 requires parsing at least 500 KiB
@@ -31,8 +32,10 @@ class RobotsDecision:
 
 
 class RobotsPolicy:
-    def __init__(self, fetcher: SafeFetcher, clock=time.monotonic) -> None:
+    def __init__(self, fetcher: SafeFetcher, clock=time.monotonic,
+                 fetch: Callable[..., FetchResult] | None = None) -> None:
         self.fetcher = fetcher
+        self.fetch = fetch or fetcher.fetch
         self.clock = clock
         self._cache: dict[str, tuple[float, RobotFileParser | None, RobotsDecision | None]] = {}
 
@@ -56,8 +59,14 @@ class RobotsPolicy:
             allowed=allowed, reason="robots_allow" if allowed else "robots_disallow", status_code=200
         )
 
+    def sitemaps(self, url: str) -> list[str]:
+        self.check(url)
+        origin = normalize_url(url, allow_ports_for=self.fetcher.settings.private_host_allowlist).origin
+        _, parser, _ = self._cache[origin]
+        return (parser.site_maps() or []) if parser is not None else []
+
     def _load(self, origin: str) -> tuple[RobotFileParser | None, RobotsDecision | None]:
-        result = self.fetcher.fetch(origin + "/robots.txt", max_bytes=ROBOTS_MAX_BYTES)
+        result = self.fetch(origin + "/robots.txt", max_bytes=ROBOTS_MAX_BYTES)
         if result.outcome == Outcome.rejected:
             return None, RobotsDecision(False, f"robots_url_rejected: {result.error}")
         if result.outcome == Outcome.blocked:

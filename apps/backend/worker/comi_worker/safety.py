@@ -120,7 +120,10 @@ def normalize_url(raw: str, allow_ports_for: set[str] | None = None) -> Normaliz
         raise UnsafeURLError("invalid_url", "empty or too long")
     if any(ord(c) < 0x20 for c in raw) or "\\" in raw:
         raise UnsafeURLError("invalid_url", "control characters or backslash")
-    parts = urlsplit(raw)
+    try:
+        parts = urlsplit(raw)
+    except ValueError as exc:
+        raise UnsafeURLError("invalid_url", str(exc)) from exc
     scheme = parts.scheme.lower()
     if scheme not in ALLOWED_SCHEMES:
         raise UnsafeURLError("unsafe_scheme", scheme or "missing")

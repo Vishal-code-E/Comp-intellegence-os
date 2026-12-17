@@ -75,6 +75,23 @@ class _TooLarge(Exception):
     pass
 
 
+@dataclass
+class RequestBudget:
+    """Shared by a bounded collection, including robots, redirects and retries."""
+
+    remaining: int
+    deadline: float | None = None
+
+    def expired(self) -> bool:
+        return self.deadline is not None and time.monotonic() >= self.deadline
+
+    def take(self) -> bool:
+        if self.remaining <= 0 or self.expired():
+            return False
+        self.remaining -= 1
+        return True
+
+
 class SafeFetcher:
     def __init__(
         self,
@@ -111,18 +128,22 @@ class SafeFetcher:
         etag: str | None = None,
         last_modified: str | None = None,
         max_bytes: int | None = None,
+        *,
+        budget: RequestBudget | None = None,
+        allow_redirect: Callable[[str], bool] | None = None,
     ) -> FetchResult:
         started = time.monotonic()
         result = FetchResult(outcome=Outcome.failed, requested_url=url)
         attempts = 0
         while True:
             attempts += 1
-            result = self._fetch_once(url, etag, last_modified, max_bytes, result)
+            result = self._fetch_once(url, etag, last_modified, max_bytes, result, budget, allow_redirect)
             result.attempts = attempts
             transient = result.outcome == Outcome.failed and (
                 result.status_code is None or result.status_code in TRANSIENT_CODES
             )
-            if not transient or attempts > self.settings.max_retries:
+            if (not transient or attempts > self.settings.max_retries
+                    or (budget and (budget.remaining <= 0 or budget.expired()))):
                 break
             self.sleep(self._backoff(attempts, result.headers.get("retry-after")))
         result.duration_ms = int((time.monotonic() - started) * 1000)
@@ -147,11 +168,16 @@ class SafeFetcher:
         last_modified: str | None,
         max_bytes: int | None,
         result: FetchResult,
+        budget: RequestBudget | None,
+        allow_redirect: Callable[[str], bool] | None,
     ) -> FetchResult:
         limit = max_bytes or self.settings.max_response_bytes
         current = url
         redirects: list[str] = []
         for _hop in range(self.settings.max_redirects + 1):
+            if budget and (budget.remaining <= 0 or budget.expired()):
+                result.error = "request_budget_exhausted"
+                return result
             try:
                 dest = self._vet(current)
             except UnsafeURLError as exc:
@@ -159,6 +185,12 @@ class SafeFetcher:
                     outcome=Outcome.rejected, requested_url=url, final_url=current,
                     http_requests=result.http_requests, bytes_read=result.bytes_read,
                     redirects=redirects, error=str(exc),
+                )
+            if redirects and allow_redirect is not None and not allow_redirect(dest.url.url):
+                return FetchResult(
+                    outcome=Outcome.rejected, requested_url=url, final_url=current,
+                    http_requests=result.http_requests, bytes_read=result.bytes_read,
+                    redirects=redirects, error="redirect_disallowed",
                 )
             headers = {
                 "Host": dest.url.origin.split("://", 1)[1],
@@ -176,6 +208,9 @@ class SafeFetcher:
             ip_host = f"[{address}]" if ":" in address else address
             target = f"{dest.url.scheme}://{ip_host}:{dest.url.port}{dest.url.path_query}"
             extensions = {"sni_hostname": dest.url.host} if dest.url.scheme == "https" else {}
+            if budget is not None and not budget.take():
+                result.error = "request_budget_exhausted"
+                return result
             result.http_requests += 1
             try:
                 with self.client.stream("GET", target, headers=headers, extensions=extensions) as resp:
@@ -183,12 +218,25 @@ class SafeFetcher:
                     resp_headers = {k.lower(): v for k, v in resp.headers.items()}
                     if status in REDIRECT_CODES and "location" in resp_headers:
                         redirects.append(current)
-                        current = urljoin(dest.url.url, resp_headers["location"])
+                        try:
+                            current = urljoin(dest.url.url, resp_headers["location"])
+                        except ValueError:
+                            return FetchResult(
+                                outcome=Outcome.rejected, requested_url=url,
+                                http_requests=result.http_requests, bytes_read=result.bytes_read,
+                                redirects=redirects, error="invalid_redirect",
+                            )
                         continue
                     body = b""
                     if status != 304:
-                        body = self._read_bounded(resp, limit)
+                        body = self._read_bounded(resp, limit, budget)
                     result.bytes_read += len(body)
+            except TimeoutError:
+                return FetchResult(
+                    outcome=Outcome.failed, requested_url=url, final_url=current,
+                    http_requests=result.http_requests, bytes_read=result.bytes_read,
+                    redirects=redirects, error="request_deadline_exceeded",
+                )
             except _TooLarge:
                 return FetchResult(
                     outcome=Outcome.failed, requested_url=url, final_url=current, status_code=200,
@@ -209,11 +257,13 @@ class SafeFetcher:
         )
 
     @staticmethod
-    def _read_bounded(resp: httpx.Response, limit: int) -> bytes:
+    def _read_bounded(resp: httpx.Response, limit: int, budget: RequestBudget | None = None) -> bytes:
         chunks: list[bytes] = []
         total = 0
         # iter_bytes yields decoded (decompressed) data: bounds decompression bombs too.
         for chunk in resp.iter_bytes():
+            if budget and budget.expired():
+                raise TimeoutError
             total += len(chunk)
             if total > limit:
                 raise _TooLarge()
