@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     login_rate_per_email: str = "10/15minutes"
     sso_rate_per_ip: str = "30/minute"
     manual_check_rate_per_watch: str = "6/hour"
+    # Each discovery crawls up to 28 requests and is charged to the organization.
+    discovery_rate_per_org: str = "10/hour"
     # Plan code (latest version) given to new organizations until billing exists.
     default_plan_code: str = "starter"
     trial_days: int = 30

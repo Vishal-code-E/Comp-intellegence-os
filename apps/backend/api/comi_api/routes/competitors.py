@@ -3,17 +3,21 @@
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from comi_contracts.discovery import DiscoveryAccepted, DiscoveryOut
 from comi_contracts.tenant import CompetitorCreate, CompetitorOut, CompetitorUpdate
-from comi_core.models import Competitor, Watch, utcnow
+from comi_core.models import Competitor, DiscoveryJob, Watch, utcnow
+from comi_core.settings import get_settings
 from comi_api import entitlements as ent
+from comi_api import ratelimit
 from comi_api.deps import ALL_ROLES, MANAGE_COMPETITORS, OrgContext, audit, get_session, lock_org, require
-from comi_api.errors import not_found
+from comi_api.errors import ApiError, conflict, not_found
 
 router = APIRouter(prefix="/v1/orgs/{org_id}/competitors", tags=["competitors"])
 
@@ -63,6 +67,81 @@ def create_competitor(body: CompetitorCreate, request: Request,
 def read_competitor(competitor_id: uuid.UUID, ctx: OrgContext = Depends(require(*ALL_ROLES)),
                     db: Session = Depends(get_session)):
     return get_competitor(db, ctx.org_id, competitor_id)
+
+
+# A queued job older than this was lost (worker crash, broker purge) and no
+# longer blocks a new request.
+DISCOVERY_STALE_AFTER = timedelta(minutes=10)
+
+
+def enqueue_discovery(job_id: uuid.UUID) -> None:
+    if get_settings().inline_checks:
+        # Development and tests without a broker: run in-process.
+        from comi_worker.discovery import run_discovery_job
+
+        run_discovery_job(job_id)
+        return
+    from comi_worker.celery_app import discover_pages
+
+    discover_pages.apply_async(args=[str(job_id)], task_id=str(job_id), retry=False)
+
+
+@router.post("/{competitor_id}/discover", response_model=DiscoveryAccepted, status_code=202)
+def start_discovery(competitor_id: uuid.UUID, request: Request,
+                    ctx: OrgContext = Depends(require(*MANAGE_COMPETITORS)),
+                    db: Session = Depends(get_session)):
+    from kombu.exceptions import OperationalError
+
+    lock_org(db, ctx.org_id)
+    comp = get_competitor(db, ctx.org_id, competitor_id, lock=True)
+    if comp.status != "active":
+        raise conflict("competitor_archived", "restore this competitor before discovering pages")
+    if not comp.website:
+        raise ApiError(422, "competitor_website_required", "set a competitor website before discovering pages")
+    now = utcnow()
+    db.execute(update(DiscoveryJob).where(
+        DiscoveryJob.org_id == ctx.org_id, DiscoveryJob.competitor_id == comp.id,
+        DiscoveryJob.status == "queued", DiscoveryJob.created_at < now - DISCOVERY_STALE_AFTER,
+    ).values(status="failed", reason="discovery_lost"))
+    job = db.scalar(select(DiscoveryJob).where(
+        DiscoveryJob.org_id == ctx.org_id, DiscoveryJob.competitor_id == comp.id,
+        DiscoveryJob.website == comp.website, DiscoveryJob.status == "queued",
+    ).order_by(DiscoveryJob.created_at.desc()).limit(1))
+    if job is not None:
+        db.commit()
+        return DiscoveryAccepted(job_id=job.id)
+    # Only new crawls count: repeating the request while one is queued is free.
+    ratelimit.hit(get_settings().discovery_rate_per_org, "discovery", str(ctx.org_id))
+    job = DiscoveryJob(org_id=ctx.org_id, competitor_id=comp.id, website=comp.website)
+    db.add(job)
+    db.flush()
+    audit(db, request, "discovery.requested", actor_user_id=ctx.user_id, org_id=ctx.org_id,
+          target=job.id, details={"competitor_id": str(comp.id)})
+    db.commit()
+    try:
+        enqueue_discovery(job.id)
+    except OperationalError as exc:
+        job.status, job.reason = "failed", "discovery_queue_unavailable"
+        db.commit()
+        raise ApiError(503, "discovery_queue_unavailable", "discovery is temporarily unavailable") from exc
+    return DiscoveryAccepted(job_id=job.id)
+
+
+@router.get("/{competitor_id}/discover", response_model=DiscoveryOut)
+def read_discovery(competitor_id: uuid.UUID, job_id: uuid.UUID | None = None,
+                   ctx: OrgContext = Depends(require(*ALL_ROLES)), db: Session = Depends(get_session)):
+    comp = get_competitor(db, ctx.org_id, competitor_id)
+    stmt = select(DiscoveryJob).where(
+        DiscoveryJob.org_id == ctx.org_id, DiscoveryJob.competitor_id == comp.id,
+    )
+    if job_id is not None:
+        stmt = stmt.where(DiscoveryJob.id == job_id)
+    else:
+        stmt = stmt.where(DiscoveryJob.website == comp.website)
+    job = db.scalar(stmt.order_by(DiscoveryJob.created_at.desc(), DiscoveryJob.id.desc()).limit(1))
+    if job is None:
+        raise not_found("discovery job")
+    return DiscoveryOut(job_id=job.id, status=job.status, reason=job.reason, candidates=job.candidates)
 
 
 @router.patch("/{competitor_id}", response_model=CompetitorOut)

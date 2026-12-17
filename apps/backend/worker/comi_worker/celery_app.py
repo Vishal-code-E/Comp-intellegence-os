@@ -1,5 +1,5 @@
-"""Celery wiring: Beat ticks the scheduler; HTTP fetches run on their own
-queue so browser rendering can later get a separately scaled queue."""
+"""Celery wiring: Beat ticks the scheduler; HTTP fetches and discovery run on
+their own queue."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ app.conf.update(
     task_reject_on_worker_lost=True,
     worker_prefetch_multiplier=1,
     task_default_queue="scheduler",
-    task_routes={"comi.fetch_source": {"queue": "http"}},
+    task_routes={"comi.fetch_source": {"queue": "http"}, "comi.discover_pages": {"queue": "http"}},
     beat_schedule={
         "schedule-tick": {"task": "comi.schedule_tick", "schedule": 60.0},
         "relay-outbox": {"task": "comi.relay_outbox", "schedule": 30.0},
@@ -73,6 +73,13 @@ def fetch_source(source_id: str, slot_key: str, watch_ids: list[str], reservatio
     with session_scope() as session:
         outcome = execute(session, item, fetcher, robots, LocalEvidenceStore(settings.evidence_dir), owner=owner)
     return outcome.status
+
+
+@app.task(name="comi.discover_pages", soft_time_limit=90, time_limit=100)
+def discover_pages(job_id: str) -> str:
+    from comi_worker.discovery import run_discovery_job
+
+    return run_discovery_job(uuid.UUID(job_id))
 
 
 @app.task(name="comi.relay_outbox")

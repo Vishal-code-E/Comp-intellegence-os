@@ -1,0 +1,79 @@
+{
+  "$defs": {
+    "DiscoveryCandidate": {
+      "properties": {
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "page_type": {
+          "enum": [
+            "pricing",
+            "product",
+            "changelog"
+          ],
+          "title": "Page Type",
+          "type": "string"
+        },
+        "score": {
+          "title": "Score",
+          "type": "integer"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "page_type",
+        "score",
+        "reason"
+      ],
+      "title": "DiscoveryCandidate",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "job_id": {
+      "format": "uuid",
+      "title": "Job Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "queued",
+        "completed",
+        "failed"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reason"
+    },
+    "candidates": {
+      "items": {
+        "$ref": "#/$defs/DiscoveryCandidate"
+      },
+      "title": "Candidates",
+      "type": "array"
+    }
+  },
+  "required": [
+    "job_id",
+    "status",
+    "candidates"
+  ],
+  "title": "DiscoveryOut",
+  "type": "object"
+}

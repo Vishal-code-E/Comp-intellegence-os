@@ -483,6 +483,19 @@ class Competitor(Base):
     __table_args__ = (CheckConstraint("status IN ('active', 'archived')", name="status_valid"),)
 
 
+class DiscoveryJob(Base):
+    __tablename__ = "discovery_jobs"
+    id: Mapped[uuid.UUID] = _pk()
+    org_id: Mapped[uuid.UUID] = _fk("organizations.id")
+    competitor_id: Mapped[uuid.UUID] = _fk("competitors.id")
+    website: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="queued", server_default="queued")
+    reason: Mapped[str | None] = mapped_column(Text)
+    candidates: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list, server_default=text("'[]'"))
+    created_at: Mapped[datetime] = _ts()
+    __table_args__ = (Index("ix_discovery_jobs_org_comp_created", "org_id", "competitor_id", "created_at"),)
+
+
 class PublicSource(Base):
     """Shared, tenant-neutral collection target. Unique by compatible source key."""
 

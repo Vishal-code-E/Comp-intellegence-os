@@ -1,0 +1,33 @@
+{
+  "properties": {
+    "url": {
+      "title": "Url",
+      "type": "string"
+    },
+    "page_type": {
+      "enum": [
+        "pricing",
+        "product",
+        "changelog"
+      ],
+      "title": "Page Type",
+      "type": "string"
+    },
+    "score": {
+      "title": "Score",
+      "type": "integer"
+    },
+    "reason": {
+      "title": "Reason",
+      "type": "string"
+    }
+  },
+  "required": [
+    "url",
+    "page_type",
+    "score",
+    "reason"
+  ],
+  "title": "DiscoveryCandidate",
+  "type": "object"
+}
