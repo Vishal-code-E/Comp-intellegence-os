@@ -120,12 +120,68 @@ export function usePlanChangePreview(orgId: string) {
   });
 }
 
-export function useSchedulePlanChange(orgId: string) {
+/** Only https pages are followed (Stripe Checkout, Portal, hosted invoice);
+ * plain http is allowed for localhost during development. */
+export function isSafeRedirect(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" || (u.protocol === "http:" && u.hostname === "localhost");
+  } catch {
+    return false;
+  }
+}
+
+/** Follow a billing response to the provider's hosted page. Returns true
+ * when the browser is leaving. */
+export function followCheckout(result: unknown): boolean {
+  const url = (result as { checkout_url?: string | null } | null)?.checkout_url;
+  if (url && isSafeRedirect(url)) {
+    window.location.assign(url);
+    return true;
+  }
+  return false;
+}
+
+function useBillingRefresh(orgId: string) {
   const qc = useQueryClient();
+  return () => {
+    qc.invalidateQueries({ queryKey: keys.subscription(orgId) });
+    qc.invalidateQueries({ queryKey: keys.usage(orgId) });
+  };
+}
+
+/** Downgrades are scheduled (201). Upgrades return a CheckoutOut: applied
+ * now, or a hosted page to finish payment, which this follows. */
+export function useSchedulePlanChange(orgId: string) {
+  const refresh = useBillingRefresh(orgId);
   return useMutation({
     mutationFn: (body: Schemas["PlanChangeIn"]) =>
       unwrap(api.POST("/v1/orgs/{org_id}/subscription/plan-change", { ...path(orgId), body })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.subscription(orgId) }),
+    onSuccess: (data) => { if (!followCheckout(data)) refresh(); },
+  });
+}
+
+export function useCheckout(orgId: string) {
+  return useMutation({
+    mutationFn: (body: Schemas["CheckoutIn"]) =>
+      unwrap(api.POST("/v1/orgs/{org_id}/billing/checkout", { ...path(orgId), body })),
+    onSuccess: (data) => { followCheckout(data); },
+  });
+}
+
+export function useBuyAddon(orgId: string) {
+  const refresh = useBillingRefresh(orgId);
+  return useMutation({
+    mutationFn: (body: Schemas["AddonPurchaseIn"]) =>
+      unwrap(api.POST("/v1/orgs/{org_id}/billing/addons", { ...path(orgId), body })),
+    onSuccess: (data) => { if (!followCheckout(data)) refresh(); },
+  });
+}
+
+export function useBillingPortal(orgId: string) {
+  return useMutation({
+    mutationFn: () => unwrap(api.POST("/v1/orgs/{org_id}/billing/portal", path(orgId))),
+    onSuccess: (data) => { if (isSafeRedirect(data.url)) window.location.assign(data.url); },
   });
 }
 
@@ -289,8 +345,8 @@ export function usePauseSource() {
 export function useResumeSource() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (sourceId: string) =>
-      unwrap(api.POST("/v1/admin/sources/{source_id}/resume", { params: { path: { source_id: sourceId } } })),
+    mutationFn: ({ sourceId, reason }: { sourceId: string; reason: string }) =>
+      unwrap(api.POST("/v1/admin/sources/{source_id}/resume", { params: { path: { source_id: sourceId } }, body: { reason } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin"] }),
   });
 }

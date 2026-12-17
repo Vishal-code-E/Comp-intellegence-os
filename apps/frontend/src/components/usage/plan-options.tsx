@@ -3,8 +3,10 @@ import { Check } from "lucide-react";
 import * as React from "react";
 import type { Schemas } from "@/lib/api/client";
 import { fmtDate, fmtInterval, fmtMoneyMinor } from "@/lib/format";
-import { usePlanChangePreview, usePlans, useSchedulePlanChange } from "@/lib/queries";
+import { useBuyAddon, usePlanChangePreview, usePlans, useSchedulePlanChange } from "@/lib/queries";
 import { can, type Role } from "@/lib/roles";
+import { toastError } from "@/lib/toast";
+import { toast } from "sonner";
 import { GatedButton } from "../role-gate";
 import { QueryState } from "../query-state";
 import { Alert } from "../ui/alert";
@@ -13,16 +15,30 @@ import { Button } from "../ui/button";
 import { Card } from "../ui/card";
 import { Dialog, DialogClose, DialogContent } from "../ui/dialog";
 
-const CHECKOUT_STUB = "Checkout arrives with the billing integration.";
+const NOT_CONFIGURED = "Billing isn't set up on this server yet.";
 
-export function PlanOptions({ orgId, current, role, readOnly }: {
-  orgId: string; current: Schemas["PlanDetail"]; role: Role; readOnly: boolean;
+/** How a purchase is paid, in the words shown next to the buttons. */
+function payNote(billing: Schemas["BillingInfo"]): string {
+  if (!billing.checkout_available) return NOT_CONFIGURED;
+  return billing.has_provider_subscription
+    ? "Charged now to the card on file, prorated for the rest of this cycle. Card details stay with Stripe."
+    : "Opens Stripe Checkout (test mode) for your plan. Card details are entered on Stripe, never here.";
+}
+
+export function PlanOptions({ orgId, current, role, readOnly, billing }: {
+  orgId: string; current: Schemas["PlanDetail"]; role: Role; readOnly: boolean; billing: Schemas["BillingInfo"];
 }) {
   const plans = usePlans();
   const preview = usePlanChangePreview(orgId);
   const schedule = useSchedulePlanChange(orgId);
+  const buy = useBuyAddon(orgId);
   const [open, setOpen] = React.useState(false);
   const p = preview.data;
+  const note = payNote(billing);
+  const applied = (what: string) => (data: unknown) => {
+    const status = (data as { status?: string } | null)?.status;
+    if (status === "applied") toast.success(`${what} is active now`);
+  };
 
   return (
     <QueryState query={plans} loadingLabel="Loading plans">
@@ -62,11 +78,16 @@ export function PlanOptions({ orgId, current, role, readOnly }: {
               {catalog.addons.map((a) => (
                 <li key={a.code}><Card className="flex items-center justify-between gap-3 p-3 text-sm">
                   <span>{a.name}<span className="block text-xs text-muted-foreground">+{a.units} {a.metric.replace(/_/g, " ")} · {fmtMoneyMinor(a.price_minor, a.currency)} / month</span></span>
-                  <Button size="sm" variant="outline" disabled title={CHECKOUT_STUB} aria-describedby="checkout-stub">Add</Button>
+                  <GatedButton role={role} action="manageBilling" readOnly={readOnly} size="sm" variant="outline"
+                    disabled={!billing.checkout_available || buy.isPending} disabledReason={billing.checkout_available ? null : NOT_CONFIGURED}
+                    aria-label={`Add ${a.name}`}
+                    onClick={() => buy.mutate({ code: a.code, quantity: 1 }, { onSuccess: applied(a.name), onError: (e) => toastError(e) })}>
+                    Add
+                  </GatedButton>
                 </Card></li>
               ))}
             </ul>
-            <p id="checkout-stub" className="text-xs text-muted-foreground">{CHECKOUT_STUB} Page slots add pages only; they don&apos;t include extra checks.</p>
+            <p className="text-xs text-muted-foreground">{note} Page slots add pages only; they don&apos;t include extra checks.</p>
           </div>
 
           <Dialog open={open} onOpenChange={setOpen}>
@@ -91,7 +112,14 @@ export function PlanOptions({ orgId, current, role, readOnly }: {
                   <div className="flex justify-end gap-2">
                     <DialogClose asChild><Button variant="outline">Close</Button></DialogClose>
                     {p.kind === "upgrade" ? (
-                      <Button disabled title={CHECKOUT_STUB}>Continue to checkout</Button>
+                      <GatedButton role={role} action="changePlan" readOnly={readOnly}
+                        disabled={!billing.checkout_available || schedule.isPending} disabledReason={billing.checkout_available ? null : NOT_CONFIGURED}
+                        onClick={() => schedule.mutate({ plan_code: p.to_plan.code }, {
+                          onSuccess: (data) => { applied(p.to_plan.name)(data); setOpen(false); },
+                          onError: (e) => toastError(e),
+                        })}>
+                        {billing.has_provider_subscription ? "Upgrade now" : "Continue to checkout"}
+                      </GatedButton>
                     ) : (
                       <GatedButton role={role} action="changePlan" readOnly={readOnly} disabled={schedule.isPending || !can(role, "changePlan")}
                         onClick={() => schedule.mutate({ plan_code: p.to_plan.code }, { onSuccess: () => setOpen(false) })}>
@@ -99,7 +127,7 @@ export function PlanOptions({ orgId, current, role, readOnly }: {
                       </GatedButton>
                     )}
                   </div>
-                  {p.kind === "upgrade" && <p className="text-xs text-muted-foreground">{CHECKOUT_STUB}</p>}
+                  {p.kind === "upgrade" && <p className="text-xs text-muted-foreground">{note} The new limits apply as soon as the payment is confirmed.</p>}
                 </div>
               )}
             </DialogContent>

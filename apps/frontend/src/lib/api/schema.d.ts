@@ -393,9 +393,12 @@ export interface paths {
         put?: never;
         /**
          * Change Plan
-         * @description Owner only. Downgrades are scheduled for the end of the cycle (201).
-         *     Upgrades go through provider checkout and apply after verified payment
-         *     (202 with a checkout URL; 503 until a provider is configured).
+         * @description Owner only. Downgrades are scheduled for the end of the cycle (201),
+         *     with the provider switching the price at the same boundary. Upgrades
+         *     take effect after verified payment: with a live subscription the plan
+         *     changes now with proration (200 ``applied``, or 202 ``action_required``
+         *     with a hosted invoice to pay); otherwise 202 ``redirect`` to hosted
+         *     checkout. 503 when no payment provider is configured.
          */
         post: operations["change_plan_v1_orgs__org_id__subscription_plan_change_post"];
         /** Cancel Plan Change */
@@ -443,6 +446,96 @@ export interface paths {
          *     Read only; nothing is created.
          */
         post: operations["usage_preview_v1_orgs__org_id__usage_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/billing/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Checkout
+         * @description Owner only. Start a subscription (current plan unless ``plan_code``)
+         *     with optional add-ons through hosted checkout. 409
+         *     ``subscription_exists`` when a live subscription exists: change it with
+         *     plan-change or billing/addons instead.
+         */
+        post: operations["checkout_v1_orgs__org_id__billing_checkout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/billing/addons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Buy Addons
+         * @description Owner only. With a live subscription the add-on is added now with
+         *     proration (200 ``applied`` once paid, or 202 ``action_required`` with a
+         *     hosted invoice to pay); otherwise 202 ``redirect`` to hosted checkout
+         *     for the current plan plus the add-on.
+         */
+        post: operations["buy_addons_v1_orgs__org_id__billing_addons_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/billing/portal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Portal
+         * @description Owner only. The provider's portal: payment method, invoices and
+         *     cancellation (plan changes happen here, so downgrades keep the
+         *     selection flow).
+         */
+        post: operations["portal_v1_orgs__org_id__billing_portal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Webhook
+         * @description Provider webhook. The signature and replay window are verified before
+         *     anything is stored; each event is stored once and processed at most
+         *     once, in any order. A failure answers 500 so the provider redelivers.
+         */
+        post: operations["webhook_v1_webhooks_billing_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -625,8 +718,10 @@ export interface paths {
         };
         /**
          * Console
-         * @description Cost by source and organization, render ratio, retry rate, shared-fetch
-         *     savings and queue health over the last ``days`` days.
+         * @description Cost by source, organization and plan (browser renders included and
+         *     shown separately), revenue and gross margin per organization, render
+         *     ratio, retry rate, shared-fetch savings, cost alerts and queue health
+         *     over the last ``days`` days.
          */
         get: operations["console_v1_admin_console_get"];
         put?: never;
@@ -667,7 +762,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Resume Source */
+        /**
+         * Resume Source
+         * @description Resume collection; the reason is required and audited.
+         */
         post: operations["resume_source_v1_admin_sources__source_id__resume_post"];
         delete?: never;
         options?: never;
@@ -826,6 +924,16 @@ export interface components {
             /** Effective To */
             effective_to: string | null;
         };
+        /** AddonPurchaseIn */
+        AddonPurchaseIn: {
+            /** Code */
+            code: string;
+            /**
+             * Quantity
+             * @default 1
+             */
+            quantity?: number;
+        };
         /** AdminConsoleOut */
         AdminConsoleOut: {
             /**
@@ -840,6 +948,12 @@ export interface components {
             sources: components["schemas"]["SourceCostRow"][];
             /** Orgs */
             orgs: components["schemas"]["OrgCostRow"][];
+            /** Plans */
+            plans: components["schemas"]["PlanCostRow"][];
+            /** Cost Alerts */
+            cost_alerts: components["schemas"]["CostAlertRow"][];
+            /** Cost Alert Share Pct */
+            cost_alert_share_pct: number;
             queue: components["schemas"]["QueueHealth"];
         };
         /** BillingInfo */
@@ -848,6 +962,35 @@ export interface components {
             provider: string | null;
             /** Checkout Available */
             checkout_available: boolean;
+            /**
+             * Has Provider Subscription
+             * @default false
+             */
+            has_provider_subscription?: boolean;
+            /**
+             * Portal Available
+             * @default false
+             */
+            portal_available?: boolean;
+            /**
+             * State
+             * @default ok
+             * @enum {string}
+             */
+            state?: "ok" | "grace" | "paused";
+            /** State Reason */
+            state_reason?: string | null;
+            /** State Message */
+            state_message?: string | null;
+            /** Payment Failed At */
+            payment_failed_at?: string | null;
+            /** Payment Grace Until */
+            payment_grace_until?: string | null;
+            /**
+             * Cancel At Period End
+             * @default false
+             */
+            cancel_at_period_end?: boolean;
         };
         /** Catalog */
         Catalog: {
@@ -900,10 +1043,35 @@ export interface components {
             /** Note */
             note: string | null;
         };
-        /** CheckoutOut */
+        /**
+         * CheckoutIn
+         * @description Start a subscription through hosted checkout. ``plan_code`` defaults
+         *     to the current plan; add-ons are code -> quantity.
+         */
+        CheckoutIn: {
+            /** Plan Code */
+            plan_code?: string | null;
+            /** Plan Version */
+            plan_version?: number | null;
+            /** Addons */
+            addons?: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * CheckoutOut
+         * @description redirect: open ``checkout_url`` (hosted checkout). action_required:
+         *     the payment needs the customer; open ``checkout_url`` (hosted invoice).
+         *     applied: paid and in effect now (prorated).
+         */
         CheckoutOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "redirect" | "action_required" | "applied";
             /** Checkout Url */
-            checkout_url: string;
+            checkout_url?: string | null;
         };
         /** ChecksMeter */
         ChecksMeter: {
@@ -986,6 +1154,36 @@ export interface components {
             shared_savings_usd: string;
             /** Deliveries */
             deliveries: number;
+            /** Render Cost Usd */
+            render_cost_usd: string;
+            /** Revenue Usd */
+            revenue_usd: string;
+            /** Gross Margin Usd */
+            gross_margin_usd: string;
+            /** Gross Margin Pct */
+            gross_margin_pct: number | null;
+            /** Non Usd Invoices */
+            non_usd_invoices: number;
+        };
+        /** CostAlertRow */
+        CostAlertRow: {
+            /**
+             * Org Id
+             * Format: uuid
+             */
+            org_id: string;
+            /** Org Name */
+            org_name: string;
+            /** Plan Code */
+            plan_code: string;
+            /** Cycle Cost Usd */
+            cycle_cost_usd: string;
+            /** Monthly Price Usd */
+            monthly_price_usd: string;
+            /** Share */
+            share: number;
+            /** Threshold Pct */
+            threshold_pct: number;
         };
         /** CostRow */
         CostRow: {
@@ -1564,12 +1762,30 @@ export interface components {
             org_id: string;
             /** Org Name */
             org_name: string;
+            /** Plan Code */
+            plan_code: string | null;
             /** Allocated Usd */
             allocated_usd: string;
+            /** Render Cost Usd */
+            render_cost_usd: string;
             /** Runs Served */
             runs_served: number;
             /** Checks Committed */
             checks_committed: number;
+            /** Revenue Usd */
+            revenue_usd: string;
+            /** Gross Margin Usd */
+            gross_margin_usd: string;
+            /** Gross Margin Pct */
+            gross_margin_pct: number | null;
+            /** Monthly Price Usd */
+            monthly_price_usd: string | null;
+            /** Cycle Cost Usd */
+            cycle_cost_usd: string;
+            /** Cycle Cost Share */
+            cycle_cost_share: number | null;
+            /** Cost Alert */
+            cost_alert: boolean;
         };
         /** OrgCreate */
         OrgCreate: {
@@ -1711,6 +1927,25 @@ export interface components {
             /** Grace Days */
             grace_days: number;
         };
+        /** PlanCostRow */
+        PlanCostRow: {
+            /** Plan Code */
+            plan_code: string;
+            /** Plan Name */
+            plan_name: string;
+            /** Orgs */
+            orgs: number;
+            /** Allocated Usd */
+            allocated_usd: string;
+            /** Render Cost Usd */
+            render_cost_usd: string;
+            /** Revenue Usd */
+            revenue_usd: string;
+            /** Gross Margin Usd */
+            gross_margin_usd: string;
+            /** Gross Margin Pct */
+            gross_margin_pct: number | null;
+        };
         /** PlanDetail */
         PlanDetail: {
             /** Code */
@@ -1761,6 +1996,11 @@ export interface components {
             version: number;
             /** Name */
             name: string;
+        };
+        /** PortalOut */
+        PortalOut: {
+            /** Url */
+            url: string;
         };
         /** ProjectionOut */
         ProjectionOut: {
@@ -1885,6 +2125,8 @@ export interface components {
             cost_usd: string;
             /** Shared Savings Usd */
             shared_savings_usd: string;
+            /** Render Cost Usd */
+            render_cost_usd: string;
         };
         /** SourceCreate */
         SourceCreate: {
@@ -1939,7 +2181,10 @@ export interface components {
             /** Latest Observation Id */
             latest_observation_id: string | null;
         };
-        /** SourcePauseIn */
+        /**
+         * SourcePauseIn
+         * @description Pause or resume: the reason is recorded in the audit log.
+         */
         SourcePauseIn: {
             /** Reason */
             reason: string;
@@ -2143,6 +2388,20 @@ export interface components {
             interval_seconds?: number | null;
             /** Status */
             status?: ("active" | "paused" | "archived") | null;
+        };
+        /** WebhookAck */
+        WebhookAck: {
+            /** Received */
+            received: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "processed" | "ignored";
+            /** Outcome */
+            outcome: string | null;
+            /** Duplicate */
+            duplicate: boolean;
         };
     };
     responses: never;
@@ -2811,6 +3070,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutOut"];
+                };
+            };
             /** @description Successful Response */
             201: {
                 headers: {
@@ -2934,6 +3202,150 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    checkout_v1_orgs__org_id__billing_checkout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckoutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    buy_addons_v1_orgs__org_id__billing_addons_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddonPurchaseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutOut"];
+                };
+            };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_v1_orgs__org_id__billing_portal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    webhook_v1_webhooks_billing_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookAck"];
+                };
+            };
+            /** @description signature verification failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description stored but not processed; the provider retries */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3522,7 +3934,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourcePauseIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

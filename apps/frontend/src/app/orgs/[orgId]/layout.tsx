@@ -7,6 +7,7 @@ import { AppHeader } from "@/components/shell/header";
 import { OrgProvider } from "@/components/shell/org-context";
 import { OrgNav } from "@/components/shell/org-nav";
 import { SignedIn } from "@/components/shell/signed-in";
+import { OrgBillingBanner } from "@/components/usage/billing-banner";
 import { Alert } from "@/components/ui/alert";
 import { rememberOrg } from "@/lib/nav";
 
@@ -32,6 +33,7 @@ export default function OrgLayout({ children }: { children: React.ReactNode }) {
                         After a plan change your seat was suspended. You can read during the grace period; ask an owner to reactivate you.
                       </Alert>
                     )}
+                    <OrgBillingBanner orgId={orgId} role={m.role} readOnly={m.status === "suspended"} />
                     {children}
                   </main>
                 </OrgProvider>

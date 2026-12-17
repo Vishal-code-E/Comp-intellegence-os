@@ -1,0 +1,58 @@
+"use client";
+import type { Schemas } from "@/lib/api/client";
+import { fmtDate } from "@/lib/format";
+import { useBillingPortal, useSubscription } from "@/lib/queries";
+import type { Role } from "@/lib/roles";
+import { toastError } from "@/lib/toast";
+import { GatedButton } from "../role-gate";
+import { Alert } from "../ui/alert";
+
+type Billing = Schemas["BillingInfo"];
+
+/** Payment grace and billing pauses, shown on every workspace page. Reads
+ * always stay available; only new checks pause. */
+export function BillingBanner({ billing, orgId, role, readOnly }: {
+  billing: Billing; orgId: string; role: Role; readOnly: boolean;
+}) {
+  const portal = useBillingPortal(orgId);
+  if (billing.state === "ok" && !billing.cancel_at_period_end) return null;
+  const fix = billing.portal_available ? (
+    <GatedButton role={role} action="manageBilling" readOnly={readOnly} size="sm" variant="outline" className="mt-2"
+      disabled={portal.isPending} onClick={() => portal.mutate(undefined, { onError: (e) => toastError(e) })}>
+      Update payment method
+    </GatedButton>
+  ) : null;
+  if (billing.state === "grace") {
+    return (
+      <Alert tone="warning" title="A payment failed" className="mb-4">
+        Checks keep running until <strong>{fmtDate(billing.payment_grace_until)}</strong>. After that new checks pause until
+        the invoice is paid; your feed, evidence and team stay available. {role !== "owner" && "Ask an owner to update the payment method."}
+        {fix}
+      </Alert>
+    );
+  }
+  if (billing.state === "paused") {
+    return (
+      <Alert tone="danger" title="New checks are paused" className="mb-4">
+        {billing.state_message ?? "Checks are paused by billing."} Nothing has been deleted.
+        {billing.state_reason === "subscription_canceled"
+          ? " An owner can subscribe again under Usage & billing."
+          : role !== "owner" ? " Ask an owner to update the payment method." : null}
+        {billing.state_reason !== "subscription_canceled" && fix}
+      </Alert>
+    );
+  }
+  return (
+    <Alert tone="info" title="The subscription ends at the end of this cycle" className="mb-4">
+      After that new checks pause; your data is kept. An owner can resume it from the billing portal.
+      {fix}
+    </Alert>
+  );
+}
+
+/** Loads the subscription for the org shell; renders nothing while loading. */
+export function OrgBillingBanner({ orgId, role, readOnly }: { orgId: string; role: Role; readOnly: boolean }) {
+  const sub = useSubscription(orgId);
+  if (!sub.data) return null;
+  return <BillingBanner billing={sub.data.billing} orgId={orgId} role={role} readOnly={readOnly} />;
+}

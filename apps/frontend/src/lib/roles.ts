@@ -11,6 +11,7 @@ export const PERMISSIONS = {
   runChecks: ["owner", "admin", "analyst"],
   previewPlanChange: ["owner", "admin"],
   changePlan: ["owner"],
+  manageBilling: ["owner"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Action = keyof typeof PERMISSIONS;

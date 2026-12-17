@@ -12,7 +12,39 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Meter } from "@/components/ui/meter";
 import type { Schemas } from "@/lib/api/client";
 import { fmtDate, fmtDateTime } from "@/lib/format";
-import { useCancelPlanChange, useSubscription, useUsage } from "@/lib/queries";
+import { keys, useBillingPortal, useCancelPlanChange, useCheckout, useSubscription, useUsage } from "@/lib/queries";
+import { toastError } from "@/lib/toast";
+import { useQueryClient } from "@tanstack/react-query";
+import * as React from "react";
+
+const RETURN_NOTES: Record<string, { tone: "info" | "neutral"; title: string; body: string }> = {
+  success: { tone: "info", title: "Payment received by Stripe",
+    body: "Your plan and add-ons update here as soon as Stripe confirms the payment, usually within a few seconds." },
+  canceled: { tone: "neutral", title: "Checkout canceled", body: "Nothing was charged and nothing changed." },
+  portal: { tone: "neutral", title: "Back from the billing portal", body: "Changes made there show here once Stripe confirms them." },
+};
+
+/** ?billing=success|canceled|portal when Stripe sends the browser back.
+ * Read once on mount (no Suspense boundary needed). After a successful
+ * checkout, refresh for half a minute while the webhook arrives. */
+function useBillingReturn(orgId: string) {
+  const qc = useQueryClient();
+  const [ret, setRet] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    setRet(new URLSearchParams(window.location.search).get("billing"));
+  }, []);
+  React.useEffect(() => {
+    if (ret !== "success" && ret !== "portal") return;
+    let n = 0;
+    const t = window.setInterval(() => {
+      qc.invalidateQueries({ queryKey: keys.subscription(orgId) });
+      qc.invalidateQueries({ queryKey: keys.usage(orgId) });
+      if (++n >= 10) window.clearInterval(t);
+    }, 3000);
+    return () => window.clearInterval(t);
+  }, [ret, orgId, qc]);
+  return ret && RETURN_NOTES[ret] ? RETURN_NOTES[ret] : null;
+}
 
 function MeterCard({ title, meter, note }: { title: string; meter: Schemas["Meter"]; note?: string }) {
   return (
@@ -32,6 +64,9 @@ export default function UsagePage() {
   const usage = useUsage(orgId);
   const sub = useSubscription(orgId);
   const cancel = useCancelPlanChange(orgId);
+  const checkout = useCheckout(orgId);
+  const portal = useBillingPortal(orgId);
+  const returned = useBillingReturn(orgId);
 
   return (
     <>
@@ -39,6 +74,7 @@ export default function UsagePage() {
       <QueryState query={usage} loadingLabel="Loading usage">
         {(u) => (
           <div className="grid gap-6">
+            {returned && <Alert tone={returned.tone} title={returned.title}>{returned.body}</Alert>}
             <QuotaBanner usage={u} />
             <section aria-labelledby="checks-title" className="grid gap-3">
               <Card>
@@ -74,7 +110,7 @@ export default function UsagePage() {
                 <MeterCard title="Seats" meter={u.seats} note={`${u.seats.members} members + ${u.seats.pending_invites} pending invites`} />
                 <MeterCard title="Active pages" meter={u.active_pages} />
                 <MeterCard title="Competitors" meter={u.competitors} />
-                <MeterCard title="Browser seconds" meter={u.browser_seconds} note="Rendering isn't used yet." />
+                <MeterCard title="Browser seconds" meter={u.browser_seconds} note="Used only for pages that need a browser to show prices." />
               </div>
             </section>
 
@@ -103,7 +139,26 @@ export default function UsagePage() {
                           disabled={cancel.isPending} onClick={() => cancel.mutate()}>Cancel scheduled change</GatedButton>
                       </Alert>
                     )}
-                    <PlanOptions orgId={orgId} current={s.plan} role={role} readOnly={readOnly} />
+                    <div className="flex flex-wrap items-center gap-2" aria-label="Billing account">
+                      {!s.billing.has_provider_subscription && (
+                        <GatedButton role={role} action="manageBilling" readOnly={readOnly} size="sm"
+                          disabled={!s.billing.checkout_available || checkout.isPending}
+                          disabledReason={s.billing.checkout_available ? null : "Billing isn't set up on this server yet."}
+                          onClick={() => checkout.mutate({}, { onError: (e) => toastError(e) })}>
+                          {s.status === "canceled" ? "Subscribe again" : `Subscribe to ${s.plan.name}`}
+                        </GatedButton>
+                      )}
+                      {s.billing.portal_available && (
+                        <GatedButton role={role} action="manageBilling" readOnly={readOnly} size="sm" variant="outline"
+                          disabled={portal.isPending} onClick={() => portal.mutate(undefined, { onError: (e) => toastError(e) })}>
+                          Manage billing
+                        </GatedButton>
+                      )}
+                      <span className="text-xs text-muted-foreground">
+                        {s.billing.checkout_available ? "Payments run on Stripe in test mode. Invoices, payment method and cancellation are in the billing portal." : "Billing isn't set up on this server yet."}
+                      </span>
+                    </div>
+                    <PlanOptions orgId={orgId} current={s.plan} role={role} readOnly={readOnly} billing={s.billing} />
                   </div>
                 )}
               </QueryState>
