@@ -542,6 +542,8 @@ class Watch(Base):
     competitor_id: Mapped[uuid.UUID] = _fk("competitors.id")
     source_id: Mapped[uuid.UUID] = _fk("public_sources.id", ondelete="RESTRICT")
     render_profile: Mapped[str] = mapped_column(String(20), default="http", server_default="http")
+    rendered: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    render_status: Mapped[str | None] = mapped_column(String(40))
     interval_seconds: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(
         String(30), default="baseline_pending", server_default="baseline_pending"
@@ -584,6 +586,7 @@ class FetchRun(Base):
     bytes: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     duration_ms: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     browser_ms: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    render_run_id: Mapped[uuid.UUID | None] = _fk("fetch_runs.id", nullable=True, ondelete="SET NULL")
     http_requests: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     estimated_cost_usd: Mapped[Decimal] = mapped_column(Numeric(14, 8), default=0, server_default="0")
     error: Mapped[str | None] = mapped_column(Text)

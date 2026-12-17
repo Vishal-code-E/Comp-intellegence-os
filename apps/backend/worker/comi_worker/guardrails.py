@@ -1,11 +1,4 @@
-"""Browser-rendering and per-source cost guardrails (Sections 06 and 07).
-
-Browser rendering is not built yet. These checks are the gate the browser
-queue must pass before rendering: a finite per-org browser-seconds ceiling
-per cycle (from the plan plus add-ons; no plan is unlimited) and a
-per-source daily cost cap. They are deliberately strict: no entitlement
-means no rendering.
-"""
+"""Browser-rendering and per-source cost guardrails (Sections 06 and 07)."""
 
 from __future__ import annotations
 
@@ -19,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from comi_core.models import FetchRun, PublicSource, QuotaReservation
 from comi_core.settings import get_settings
-from comi_worker import plans
+from comi_worker import plans, quota
 
 
 @dataclass(frozen=True)
@@ -29,15 +22,25 @@ class Decision:
 
 
 def browser_seconds_used(session: Session, org_id: uuid.UUID, cycle: plans.Cycle) -> int:
-    """Browser seconds of runs that served this org in the cycle. A shared
-    run counts in full for each org it served (conservative)."""
-    ms = session.execute(
-        select(func.coalesce(func.sum(FetchRun.browser_ms), 0))
-        .join(QuotaReservation, QuotaReservation.fetch_run_id == FetchRun.id)
+    """Browser seconds charged to this organization, including failed renders."""
+    return _booked_seconds(session, org_id, cycle, ("committed",))
+
+
+def _booked_seconds(session: Session, org_id: uuid.UUID, cycle: plans.Cycle, statuses: tuple[str, ...]) -> int:
+    of_org = select(QuotaReservation.fetch_run_id).where(
+        QuotaReservation.org_id == org_id, QuotaReservation.period == cycle.key,
+        QuotaReservation.metric == quota.CHECKS, QuotaReservation.status == "committed",
+    )
+    # Compatibility for earlier physical usage attached directly to checks.
+    legacy_ms = session.scalar(select(func.coalesce(func.sum(FetchRun.browser_ms), 0))
+                               .where(FetchRun.id.in_(of_org)))
+    browser_seconds = session.scalar(
+        select(func.coalesce(func.sum(QuotaReservation.quantity), 0))
         .where(QuotaReservation.org_id == org_id, QuotaReservation.period == cycle.key,
-               QuotaReservation.status == "committed")
-    ).scalar_one()
-    return int(ms) // 1000
+               QuotaReservation.metric == plans.BROWSER_SECONDS,
+               QuotaReservation.status.in_(statuses))
+    )
+    return int(legacy_ms) // 1000 + int(browser_seconds)
 
 
 def source_cost_today_minor(session: Session, source_id: uuid.UUID, now: datetime) -> Decimal:
@@ -60,7 +63,7 @@ def check_browser_render(session: Session, org_id: uuid.UUID, source: PublicSour
     if not allowance:
         return Decision(False, "no_browser_allowance")
     cycle = plans.current_cycle(session, org_id, now)
-    if browser_seconds_used(session, org_id, cycle) + estimated_seconds > allowance:
+    if _booked_seconds(session, org_id, cycle, ("reserved", "committed")) + estimated_seconds > allowance:
         return Decision(False, "browser_seconds_exhausted")
     if source_cost_today_minor(session, source.id, now) >= source_cap_minor(source):
         return Decision(False, "source_cost_cap_reached")

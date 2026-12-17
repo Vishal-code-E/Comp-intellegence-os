@@ -30,13 +30,14 @@ from comi_api.routes.competitors import get_competitor
 
 router = APIRouter(prefix="/v1/orgs/{org_id}/watches", tags=["watches"])
 
-RENDER_PROFILE = "http"  # browser rendering is not built yet
+RENDER_PROFILE = "http"
 
 
 def watch_out(w: Watch, src: PublicSource) -> WatchOut:
     return WatchOut(
         id=w.id, competitor_id=w.competitor_id, source_id=w.source_id, url=src.canonical_url,
         render_profile=w.render_profile, interval_seconds=w.interval_seconds, status=w.status,
+        rendered=w.rendered, render_status=w.render_status,
         status_reason=w.status_reason, next_due_at=w.next_due_at, last_checked_at=w.last_checked_at,
         last_success_at=src.last_success_at, source_policy_status=src.policy_status,
         source_health_status=src.health_status, created_at=w.created_at,

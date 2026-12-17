@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     max_response_bytes: int = 3_000_000
     max_redirects: int = 5
     max_retries: int = 2
+    renderer_socket: str = ""
 
     # Comma separated hostnames that may resolve to private IPs.
     # For the deterministic fixture server only; must be empty in production.

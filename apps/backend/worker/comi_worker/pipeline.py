@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 
@@ -38,6 +38,8 @@ from comi_worker.evidence import EvidenceStore
 from comi_worker.extract.pricing import PARSER_VERSION, extract_pricing
 from comi_worker.fetch import FetchResult, Outcome, SafeFetcher
 from comi_worker.ledger import record_resources
+from comi_worker.render import Renderer, RenderResult, needs_render, render_remotely
+from comi_worker.render_check import previously_rendered, render_check
 from comi_worker.robots import RobotsPolicy
 from comi_worker.safety import UnsafeURLError, check_url
 
@@ -115,6 +117,7 @@ class CheckOutcome:
     fetch_attempts: int = 1
     health: str | None = None
     note: str | None = None
+    skipped_watch_ids: list[uuid.UUID] = field(default_factory=list)
 
     @property
     def successful(self) -> bool:
@@ -156,18 +159,28 @@ def run_check(
     served_watch_ids: list[uuid.UUID] | None = None,
     owner: str = "worker",
     settings: Settings | None = None,
+    renderer: Renderer | None = None,
 ) -> CheckOutcome:
     settings = settings or get_settings()
+    watch_ids = served_watch_ids or []
     run, acquired = acquire_lease(session, source_id, slot_key, owner)
     session.commit()  # make the lease visible before doing network I/O
     if not acquired:
-        outcome = CheckOutcome(run_id=run.id, status=run.status, duplicate=True)
-        if run.status in ("succeeded", "not_modified"):
-            outcome.deliveries = _deliver(session, source_id, served_watch_ids or [])
+        outcome = CheckOutcome(run_id=run.id, status=run.status, duplicate=True, note=run.error)
+        if outcome.successful:
+            eligible = previously_rendered(session, run, watch_ids) if run.render_run_id else watch_ids
+            outcome.skipped_watch_ids = sorted(set(watch_ids) - set(eligible))
+            if run.render_run_id:
+                _mark_rendered(session, eligible)
+                session.execute(update(Watch).where(Watch.id.in_(outcome.skipped_watch_ids),
+                                                     Watch.source_id == source_id,
+                                                     Watch.render_status.is_(None))
+                                .values(render_status="render_shared_slot_unavailable"))
+            outcome.deliveries = _deliver(session, source_id, eligible)
         session.commit()
         return outcome
 
-    source = session.get(PublicSource, source_id, with_for_update=True)
+    source = session.get(PublicSource, source_id, with_for_update={"key_share": True})
     assert source is not None
     now = utcnow()
 
@@ -185,7 +198,14 @@ def run_check(
         _set_watch_status(session, source.id, "blocked", decision.reason)
         return _finish(session, run, source, "disallowed", served_watch_ids, note=decision.reason)
 
-    result = fetcher.fetch(source.canonical_url, etag=source.etag, last_modified=source.last_modified)
+    def allowed_redirect(url: str) -> bool:
+        try:
+            return robots.check(url).allowed
+        except UnsafeURLError:
+            return False
+
+    result = fetcher.fetch(source.canonical_url, etag=source.etag, last_modified=source.last_modified,
+                           allow_redirect=allowed_redirect)
     run.http_status = result.status_code
     run.bytes = result.bytes_read
     run.duration_ms = result.duration_ms
@@ -210,10 +230,34 @@ def run_check(
         _record_failure(source, now)
         return _finish(session, run, source, "failed", served_watch_ids, result=result)
 
+    eligible = watch_ids
+    if needs_render(result):
+        # These validators describe the static shell, whose 304 says nothing
+        # about the content hydrated by JavaScript.
+        source.etag = source.last_modified = None
+        if renderer is None and not settings.renderer_socket:
+            rendered = RenderResult("render_unavailable")
+            session.execute(update(Watch).where(Watch.id.in_(watch_ids), Watch.source_id == source_id)
+                            .values(render_status=rendered.status))
+        else:
+            rendered, eligible = render_check(
+                session, run, source, watch_ids, result,
+                renderer or (lambda initial: render_remotely(initial, settings)),
+                settings.rate_card_version,
+            )
+        if rendered.status != "rendered":
+            source.health_status = "degraded"
+            return _finish(session, run, source, "failed", watch_ids, result=result, note=rendered.status)
+        result = replace(result, body=rendered.html, headers={})
+    else:
+        session.execute(update(Watch).where(Watch.id.in_(watch_ids), Watch.source_id == source_id)
+                        .values(render_status=None))
+
     # Success (200 or 304)
     source.consecutive_failures = 0
     source.circuit_open_until = None
-    source.last_success_at = now
+    if not run.render_run_id:
+        source.last_success_at = now
     if result.etag:
         source.etag = result.etag
     if result.last_modified:
@@ -231,15 +275,22 @@ def run_check(
 
     observation, status = _observe(session, source, run, result, evidence)
     outcome = _finish(session, run, source, "succeeded", served_watch_ids, result=result, commit=False)
+    outcome.skipped_watch_ids = sorted(set(watch_ids) - set(eligible))
     outcome.observation_id = observation.id
     if status == "empty":
+        if run.render_run_id:
+            session.execute(update(Watch).where(Watch.id.in_(eligible))
+                            .values(render_status="render_content_unavailable"))
         source.health_status = "degraded"
-        outcome.note = "extraction_empty"
+        outcome.note = run.error = "extraction_empty"
         outcome.health = "degraded"
     else:
+        if run.render_run_id:
+            source.last_success_at = now
+            _mark_rendered(session, eligible)
         source.health_status = "healthy"
-        _evaluate(session, source, observation, outcome, settings)
-    outcome.deliveries = _deliver(session, source.id, served_watch_ids or [])
+        _evaluate(session, source, observation, outcome, settings, eligible if run.render_run_id else None)
+    outcome.deliveries = _deliver(session, source.id, eligible)
     session.commit()
     return outcome
 
@@ -263,6 +314,11 @@ def _set_watch_status(session: Session, source_id: uuid.UUID, status: str, reaso
         .where(Watch.source_id == source_id, Watch.status.in_(ACTIVE_WATCH_STATES))
         .values(status=status, status_reason=reason)
     )
+
+
+def _mark_rendered(session: Session, watch_ids: list[uuid.UUID]) -> None:
+    session.execute(update(Watch).where(Watch.id.in_(watch_ids))
+                    .values(rendered=True, render_status="rendered"))
 
 
 def _finish(
@@ -336,7 +392,8 @@ def _pending_events(session: Session, source_id: uuid.UUID) -> list[ChangeEvent]
 
 
 def _evaluate(
-    session: Session, source: PublicSource, obs: Observation, outcome: CheckOutcome, settings: Settings
+    session: Session, source: PublicSource, obs: Observation, outcome: CheckOutcome, settings: Settings,
+    eligible_watch_ids: list[uuid.UUID] | None = None,
 ) -> None:
     """Baseline / confirmation state machine (MON-06, MON-07)."""
     now = utcnow()
@@ -345,10 +402,11 @@ def _evaluate(
     if source.baseline_observation_id is None:
         source.baseline_observation_id = obs.id
         outcome.baseline_set = True
-        session.execute(
-            update(Watch).where(Watch.source_id == source.id, Watch.status == "baseline_pending")
-            .values(status="active", status_reason=None)
-        )
+    pending = update(Watch).where(Watch.source_id == source.id, Watch.status == "baseline_pending")
+    if eligible_watch_ids is not None:
+        pending = pending.where(Watch.id.in_(eligible_watch_ids))
+    session.execute(pending.values(status="active", status_reason=None))
+    if outcome.baseline_set:
         return
     baseline = session.get(Observation, source.baseline_observation_id)
     assert baseline is not None

@@ -109,7 +109,9 @@ def test_empty_extraction_is_health_issue_and_preserves_baseline(session, fixtur
     res = check(session, src, "b", fetcher, robots, evidence)
     res2 = check(session, src, "c", fetcher, robots, evidence)
     session.refresh(src)
-    assert res.note == "extraction_empty" and not res.successful
+    # The "empty" page is a bare JavaScript shell, so it is routed to the
+    # renderer; none is configured here. Either way: not a successful check.
+    assert res.note == "render_unavailable" and not res.successful
     assert res2.events_created == []
     assert src.health_status == "degraded"
     assert src.baseline_observation_id == base.observation_id

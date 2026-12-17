@@ -203,12 +203,25 @@ class WatchUpdate(BaseModel):
     status: Literal["active", "paused", "archived"] | None = None
 
 
+# Outcome of the last check that needed JavaScript rendering, per watch.
+RenderStatus = Literal[
+    "rendered",
+    "render_unavailable",  # renderer not configured, not reachable or busy (not charged)
+    "render_timeout", "render_request_limit", "render_failed", "render_blocked", "render_interrupted",
+    "render_content_unavailable",  # rendered, but no prices could be extracted
+    "render_shared_slot_unavailable",  # another check rendered this page without this organization
+    "no_browser_allowance", "browser_seconds_exhausted", "source_cost_cap_reached",
+]
+
+
 class WatchOut(BaseModel):
     id: uuid.UUID
     competitor_id: uuid.UUID
     source_id: uuid.UUID
     url: str
     render_profile: str
+    rendered: bool = False  # the last successful check used the browser renderer
+    render_status: RenderStatus | None = None  # None: plain HTML was enough
     interval_seconds: int
     status: WatchStatus
     status_reason: str | None

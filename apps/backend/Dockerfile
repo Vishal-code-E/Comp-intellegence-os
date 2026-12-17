@@ -10,6 +10,7 @@ RUN pip install --no-cache-dir -e .
 COPY alembic.ini ./
 COPY migrations ./migrations
 COPY tests/fixtures ./tests/fixtures
-RUN useradd --create-home --uid 10001 comi && mkdir -p /data/evidence && chown comi /data/evidence
+RUN useradd --create-home --uid 10001 comi \
+    && install -d -o 10001 -g 10001 /data/evidence /run/comi-render
 ENV COMI_EVIDENCE_DIR=/data/evidence
 USER comi

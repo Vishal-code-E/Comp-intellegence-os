@@ -23,6 +23,7 @@ from comi_worker.evidence import EvidenceStore
 from comi_worker.fetch import SafeFetcher
 from comi_worker.ledger import allocate_costs
 from comi_worker.pipeline import CheckOutcome, run_check
+from comi_worker.render import Renderer
 from comi_worker.robots import RobotsPolicy
 
 SCHEDULABLE = ("active", "baseline_pending", "quota_exhausted", "stale", "failed")
@@ -96,18 +97,21 @@ def execute(
     evidence: EvidenceStore,
     owner: str = "worker",
     settings: Settings | None = None,
+    renderer: Renderer | None = None,
 ) -> CheckOutcome:
     settings = settings or get_settings()
     outcome = run_check(
         session, item.source_id, item.slot_key, fetcher, robots, evidence,
-        served_watch_ids=item.watch_ids, owner=owner, settings=settings,
+        served_watch_ids=item.watch_ids, owner=owner, settings=settings, renderer=renderer,
     )
+    if outcome.status == "leased":
+        return outcome
     reservations = session.execute(
         select(QuotaReservation).where(QuotaReservation.id.in_(item.reservation_ids))
     ).scalars().all()
     served_orgs: list[uuid.UUID] = []
     for res in reservations:
-        if outcome.successful:
+        if outcome.successful and res.watch_id not in outcome.skipped_watch_ids:
             if quota.commit(session, res, outcome.run_id):
                 served_orgs.append(res.org_id)
         else:

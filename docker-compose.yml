@@ -49,8 +49,38 @@ services:
 
   worker:
     <<: *python
-    volumes: [evidence:/data/evidence]
+    environment:
+      COMI_DATABASE_URL: postgresql+psycopg://comi:comi@postgres:5432/comi
+      COMI_REDIS_URL: redis://redis:6379/0
+      COMI_RENDERER_SOCKET: /run/comi-render/browser.sock
+    volumes:
+      - evidence:/data/evidence
+      - render-socket:/run/comi-render:ro
     command: ["celery", "-A", "comi_worker.celery_app", "worker", "-Q", "http,scheduler", "-c", "4", "--loglevel", "INFO"]
+
+  renderer:
+    build:
+      context: apps/backend
+      dockerfile: Dockerfile.renderer
+    network_mode: none
+    init: true
+    restart: unless-stopped
+    read_only: true
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 1.0
+    pids_limit: 160
+    shm_size: 128m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=infra/chromium-seccomp.json
+    environment:
+      COMI_RENDERER_SOCKET: /run/comi-render/browser.sock
+      XDG_CACHE_HOME: /tmp/cache
+      XDG_CONFIG_HOME: /tmp/config
+    tmpfs: ["/tmp:size=128m,mode=1777"]
+    volumes: [render-socket:/run/comi-render]
 
   beat:
     <<: *python
@@ -66,3 +96,4 @@ services:
 volumes:
   pgdata:
   evidence:
+  render-socket:

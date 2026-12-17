@@ -1,5 +1,6 @@
 """Celery wiring: Beat ticks the scheduler; HTTP fetches and discovery run on
-their own queue."""
+their own queue. Browser renders are requested by the HTTP worker over the
+renderer's Unix socket (see render.py)."""
 
 from __future__ import annotations
 
@@ -64,14 +65,16 @@ def schedule_tick() -> int:
     return len(plan.items)
 
 
-@app.task(name="comi.fetch_source")
-def fetch_source(source_id: str, slot_key: str, watch_ids: list[str], reservation_ids: list[str]) -> str:
+@app.task(name="comi.fetch_source", bind=True, max_retries=40)
+def fetch_source(self, source_id: str, slot_key: str, watch_ids: list[str], reservation_ids: list[str]) -> str:
     fetcher, robots = _collectors()
     item = WorkItem(uuid.UUID(source_id), slot_key, [uuid.UUID(w) for w in watch_ids],
                     [uuid.UUID(r) for r in reservation_ids])
     owner = f"{socket.gethostname()}:{os.getpid()}"
     with session_scope() as session:
         outcome = execute(session, item, fetcher, robots, LocalEvidenceStore(settings.evidence_dir), owner=owner)
+    if outcome.status == "leased":
+        raise self.retry(countdown=10)
     return outcome.status
 
 
@@ -100,11 +103,14 @@ def relay_outbox(batch: int = 100) -> int:
 
 @app.task(name="comi.reconcile_reservations")
 def reconcile_reservations() -> int:
-    """Release reservations left "reserved" by crashed workers (no debit)."""
+    """Release logical-check reservations left "reserved" by crashed workers
+    (no debit) and charge renders whose worker was lost (reserved maximum)."""
     from datetime import timedelta
+    from comi_worker.render_check import reconcile_renders
 
     with session_scope() as session:
-        return quota.reconcile_stuck(session, timedelta(minutes=settings.stuck_reservation_minutes))
+        renders = reconcile_renders(session, settings.rate_card_version)
+        return renders + quota.reconcile_stuck(session, timedelta(minutes=settings.stuck_reservation_minutes))
 
 
 @app.task(name="comi.roll_over_subscriptions")

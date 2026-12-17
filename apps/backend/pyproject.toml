@@ -32,6 +32,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+browser = ["playwright==1.60.0"]
 
 [tool.setuptools.packages.find]
 where = ["core", "contracts", "api", "worker"]

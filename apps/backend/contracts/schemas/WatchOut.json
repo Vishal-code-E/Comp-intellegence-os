@@ -23,6 +23,37 @@
       "title": "Render Profile",
       "type": "string"
     },
+    "rendered": {
+      "default": false,
+      "title": "Rendered",
+      "type": "boolean"
+    },
+    "render_status": {
+      "anyOf": [
+        {
+          "enum": [
+            "rendered",
+            "render_unavailable",
+            "render_timeout",
+            "render_request_limit",
+            "render_failed",
+            "render_blocked",
+            "render_interrupted",
+            "render_content_unavailable",
+            "render_shared_slot_unavailable",
+            "no_browser_allowance",
+            "browser_seconds_exhausted",
+            "source_cost_cap_reached"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Render Status"
+    },
     "interval_seconds": {
       "title": "Interval Seconds",
       "type": "integer"
