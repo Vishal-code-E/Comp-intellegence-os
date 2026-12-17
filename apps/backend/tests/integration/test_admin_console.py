@@ -98,7 +98,7 @@ def test_operator_pause_stops_collection_for_all_tenants(api, dispatched, fixtur
         assert db.execute(select(AuditLog.action).where(AuditLog.action == "source.paused")).scalar_one()
     assert staff.post(f"/v1/admin/sources/{watch['source_id']}/pause", json={"reason": "again"}).status_code == 409
 
-    assert staff.post(f"/v1/admin/sources/{watch['source_id']}/resume").json()["policy_status"] == "approved"
+    assert staff.post(f"/v1/admin/sources/{watch['source_id']}/resume", json={"reason": "fixed upstream"}).json()["policy_status"] == "approved"
     assert owner.get(f"/v1/orgs/{org_id}/watches/{watch['id']}").json()["status"] == "baseline_pending"
     assert owner.post(f"/v1/orgs/{org_id}/watches/{watch['id']}/checks").status_code == 202
 

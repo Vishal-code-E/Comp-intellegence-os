@@ -89,6 +89,9 @@ class Settings(BaseSettings):
     # After a failed renewal payment, checks keep running for this many days;
     # then new checks pause (read access and data are kept).
     payment_grace_days: int = 7
+    # Admin alert when an organization's cost this cycle exceeds this share
+    # of its monthly price (plan plus add-ons), in percent.
+    cost_alert_share_pct: int = 20
 
     @property
     def alert_thresholds(self) -> list[int]:

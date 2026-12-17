@@ -1,0 +1,55 @@
+{
+  "properties": {
+    "plan_code": {
+      "title": "Plan Code",
+      "type": "string"
+    },
+    "plan_name": {
+      "title": "Plan Name",
+      "type": "string"
+    },
+    "orgs": {
+      "title": "Orgs",
+      "type": "integer"
+    },
+    "allocated_usd": {
+      "title": "Allocated Usd",
+      "type": "string"
+    },
+    "render_cost_usd": {
+      "title": "Render Cost Usd",
+      "type": "string"
+    },
+    "revenue_usd": {
+      "title": "Revenue Usd",
+      "type": "string"
+    },
+    "gross_margin_usd": {
+      "title": "Gross Margin Usd",
+      "type": "string"
+    },
+    "gross_margin_pct": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Gross Margin Pct"
+    }
+  },
+  "required": [
+    "plan_code",
+    "plan_name",
+    "orgs",
+    "allocated_usd",
+    "render_cost_usd",
+    "revenue_usd",
+    "gross_margin_usd",
+    "gross_margin_pct"
+  ],
+  "title": "PlanCostRow",
+  "type": "object"
+}

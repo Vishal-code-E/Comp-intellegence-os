@@ -2330,7 +2330,7 @@
           "admin"
         ],
         "summary": "Console",
-        "description": "Cost by source and organization, render ratio, retry rate, shared-fetch\nsavings and queue health over the last ``days`` days.",
+        "description": "Cost by source, organization and plan (browser renders included and\nshown separately), revenue and gross margin per organization, render\nratio, retry rate, shared-fetch savings, cost alerts and queue health\nover the last ``days`` days.",
         "operationId": "console_v1_admin_console_get",
         "parameters": [
           {
@@ -2430,6 +2430,7 @@
           "admin"
         ],
         "summary": "Resume Source",
+        "description": "Resume collection; the reason is required and audited.",
         "operationId": "resume_source_v1_admin_sources__source_id__resume_post",
         "parameters": [
           {
@@ -2443,6 +2444,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourcePauseIn"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2881,6 +2892,24 @@
             "type": "array",
             "title": "Orgs"
           },
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/PlanCostRow"
+            },
+            "type": "array",
+            "title": "Plans"
+          },
+          "cost_alerts": {
+            "items": {
+              "$ref": "#/components/schemas/CostAlertRow"
+            },
+            "type": "array",
+            "title": "Cost Alerts"
+          },
+          "cost_alert_share_pct": {
+            "type": "integer",
+            "title": "Cost Alert Share Pct"
+          },
           "queue": {
             "$ref": "#/components/schemas/QueueHealth"
           }
@@ -2892,6 +2921,9 @@
           "totals",
           "sources",
           "orgs",
+          "plans",
+          "cost_alerts",
+          "cost_alert_share_pct",
           "queue"
         ],
         "title": "AdminConsoleOut"
@@ -3446,6 +3478,33 @@
           "deliveries": {
             "type": "integer",
             "title": "Deliveries"
+          },
+          "render_cost_usd": {
+            "type": "string",
+            "title": "Render Cost Usd"
+          },
+          "revenue_usd": {
+            "type": "string",
+            "title": "Revenue Usd"
+          },
+          "gross_margin_usd": {
+            "type": "string",
+            "title": "Gross Margin Usd"
+          },
+          "gross_margin_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross Margin Pct"
+          },
+          "non_usd_invoices": {
+            "type": "integer",
+            "title": "Non Usd Invoices"
           }
         },
         "type": "object",
@@ -3458,9 +3517,58 @@
           "render_ratio",
           "retry_rate",
           "shared_savings_usd",
-          "deliveries"
+          "deliveries",
+          "render_cost_usd",
+          "revenue_usd",
+          "gross_margin_usd",
+          "gross_margin_pct",
+          "non_usd_invoices"
         ],
         "title": "ConsoleTotals"
+      },
+      "CostAlertRow": {
+        "properties": {
+          "org_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Org Id"
+          },
+          "org_name": {
+            "type": "string",
+            "title": "Org Name"
+          },
+          "plan_code": {
+            "type": "string",
+            "title": "Plan Code"
+          },
+          "cycle_cost_usd": {
+            "type": "string",
+            "title": "Cycle Cost Usd"
+          },
+          "monthly_price_usd": {
+            "type": "string",
+            "title": "Monthly Price Usd"
+          },
+          "share": {
+            "type": "number",
+            "title": "Share"
+          },
+          "threshold_pct": {
+            "type": "integer",
+            "title": "Threshold Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "org_id",
+          "org_name",
+          "plan_code",
+          "cycle_cost_usd",
+          "monthly_price_usd",
+          "share",
+          "threshold_pct"
+        ],
+        "title": "CostAlertRow"
       },
       "CostRow": {
         "properties": {
@@ -4905,9 +5013,24 @@
             "type": "string",
             "title": "Org Name"
           },
+          "plan_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Code"
+          },
           "allocated_usd": {
             "type": "string",
             "title": "Allocated Usd"
+          },
+          "render_cost_usd": {
+            "type": "string",
+            "title": "Render Cost Usd"
           },
           "runs_served": {
             "type": "integer",
@@ -4916,15 +5039,73 @@
           "checks_committed": {
             "type": "integer",
             "title": "Checks Committed"
+          },
+          "revenue_usd": {
+            "type": "string",
+            "title": "Revenue Usd"
+          },
+          "gross_margin_usd": {
+            "type": "string",
+            "title": "Gross Margin Usd"
+          },
+          "gross_margin_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross Margin Pct"
+          },
+          "monthly_price_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Price Usd"
+          },
+          "cycle_cost_usd": {
+            "type": "string",
+            "title": "Cycle Cost Usd"
+          },
+          "cycle_cost_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cycle Cost Share"
+          },
+          "cost_alert": {
+            "type": "boolean",
+            "title": "Cost Alert"
           }
         },
         "type": "object",
         "required": [
           "org_id",
           "org_name",
+          "plan_code",
           "allocated_usd",
+          "render_cost_usd",
           "runs_served",
-          "checks_committed"
+          "checks_committed",
+          "revenue_usd",
+          "gross_margin_usd",
+          "gross_margin_pct",
+          "monthly_price_usd",
+          "cycle_cost_usd",
+          "cycle_cost_share",
+          "cost_alert"
         ],
         "title": "OrgCostRow"
       },
@@ -5416,6 +5597,61 @@
           "grace_days"
         ],
         "title": "PlanChangePreviewOut"
+      },
+      "PlanCostRow": {
+        "properties": {
+          "plan_code": {
+            "type": "string",
+            "title": "Plan Code"
+          },
+          "plan_name": {
+            "type": "string",
+            "title": "Plan Name"
+          },
+          "orgs": {
+            "type": "integer",
+            "title": "Orgs"
+          },
+          "allocated_usd": {
+            "type": "string",
+            "title": "Allocated Usd"
+          },
+          "render_cost_usd": {
+            "type": "string",
+            "title": "Render Cost Usd"
+          },
+          "revenue_usd": {
+            "type": "string",
+            "title": "Revenue Usd"
+          },
+          "gross_margin_usd": {
+            "type": "string",
+            "title": "Gross Margin Usd"
+          },
+          "gross_margin_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross Margin Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan_code",
+          "plan_name",
+          "orgs",
+          "allocated_usd",
+          "render_cost_usd",
+          "revenue_usd",
+          "gross_margin_usd",
+          "gross_margin_pct"
+        ],
+        "title": "PlanCostRow"
       },
       "PlanDetail": {
         "properties": {
@@ -5922,6 +6158,10 @@
           "shared_savings_usd": {
             "type": "string",
             "title": "Shared Savings Usd"
+          },
+          "render_cost_usd": {
+            "type": "string",
+            "title": "Render Cost Usd"
           }
         },
         "type": "object",
@@ -5940,7 +6180,8 @@
           "render_ratio",
           "retry_rate",
           "cost_usd",
-          "shared_savings_usd"
+          "shared_savings_usd",
+          "render_cost_usd"
         ],
         "title": "SourceCostRow"
       },
@@ -6102,7 +6343,8 @@
         "required": [
           "reason"
         ],
-        "title": "SourcePauseIn"
+        "title": "SourcePauseIn",
+        "description": "Pause or resume: the reason is recorded in the audit log."
       },
       "SourceStateOut": {
         "properties": {

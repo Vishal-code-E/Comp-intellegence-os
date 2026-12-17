@@ -1,5 +1,5 @@
 """Stripe billing (test mode): checkout, webhooks, payment grace, upgrades,
-downgrades, add-ons and tenant isolation.
+downgrades, add-ons, tenant isolation and the admin margin view.
 
 Stripe's API is replaced by ``FakeStripe``; webhooks are signed with
 Stripe's own library and go through the real verification path."""
@@ -11,6 +11,7 @@ import json
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 
 import pytest
 import stripe
@@ -20,9 +21,10 @@ from comi_api.billing import get_billing
 from comi_api.main import app
 from comi_core.db import session_scope
 from comi_core.models import (
-    AuditLog, BillingCheckout, BillingEvent, PlanChange, Subscription, utcnow,
+    AuditLog, BillingCheckout, BillingEvent, CostAllocation, FetchRun, PlanChange, Subscription, utcnow,
 )
 from comi_worker import billing as domain
+from comi_worker.pipeline import register_source
 from comi_worker.scheduler import plan_due
 from comi_worker.stripe_billing import StripeGateway, build_gateway
 
@@ -492,3 +494,62 @@ def test_billing_routes_are_tenant_scoped_and_owner_only(api, fake_stripe):
     # An event naming no known subscription or org is ignored.
     stray = sub_obj("sub_unknown", str(uuid.uuid4()), [("price_growth", 1)])
     assert deliver(event("customer.subscription.updated", stray)).json()["outcome"] == "unknown_subscription"
+
+
+# ------------------------------------------------------------ admin
+
+
+ADMIN = {"x-admin-token": "test-admin-token"}
+
+
+def test_admin_margin_render_cost_and_cost_alerts(api, fake_stripe, session, fixture_server, robots, monkeypatch):
+    monkeypatch.setattr(api, "admin_token", "test-admin-token")
+    owner = register()
+    org_id = create_org(owner, "Margin Co")
+    go_live(fake_stripe, org_id, "growth")  # $49 / month
+    deliver(event("invoice.paid", invoice_obj("in_m", "sub_test_1", org_id, 5390, tax=490)))  # 4,900 + tax
+    src = register_source(session, f"{fixture_server.base_url}/acme/pricing", robots)
+    now = utcnow()
+    check = FetchRun(source_id=src.id, slot_key="20260101T00", status="succeeded", started_at=now,
+                     estimated_cost_usd=Decimal("7.00"))
+    render = FetchRun(source_id=src.id, slot_key="render:x", status="succeeded", started_at=now,
+                      estimated_cost_usd=Decimal("5.00"), browser_ms=12000)
+    session.add_all([check, render])
+    session.flush()
+    session.add_all([CostAllocation(fetch_run_id=check.id, org_id=uuid.UUID(org_id), amount_usd=Decimal("7.00")),
+                     CostAllocation(fetch_run_id=render.id, org_id=uuid.UUID(org_id), amount_usd=Decimal("5.00"))])
+    session.commit()
+
+    owner_view = owner.get("/v1/admin/console")
+    assert owner_view.status_code == 403  # tenant Owner is not platform staff
+    body = new_client().get("/v1/admin/console", headers=ADMIN).json()
+    org = next(o for o in body["orgs"] if o["org_id"] == org_id)
+    assert org["plan_code"] == "growth" and org["revenue_usd"] == "49.00"  # tax excluded
+    assert Decimal(org["allocated_usd"]) == Decimal("12") and Decimal(org["render_cost_usd"]) == Decimal("5")
+    assert Decimal(org["gross_margin_usd"]) == Decimal("37") and org["gross_margin_pct"] == 75.51
+    assert org["monthly_price_usd"] == "49.00" and org["cycle_cost_share"] == 0.2449
+    assert org["cost_alert"] is True  # 24.5% > 20%
+    assert [a["org_id"] for a in body["cost_alerts"]] == [org_id]
+    growth = next(p for p in body["plans"] if p["plan_code"] == "growth")
+    assert growth["orgs"] == 1 and growth["revenue_usd"] == "49.00" and growth["gross_margin_pct"] == 75.51
+    source = next(s for s in body["sources"] if s["source_id"] == str(src.id))
+    assert Decimal(source["render_cost_usd"]) == Decimal("5") and source["render_ratio"] == 0.0
+    assert Decimal(body["totals"]["render_cost_usd"]) == Decimal("5")
+    assert body["totals"]["revenue_usd"] == "49.00" and body["cost_alert_share_pct"] == 20
+
+    from comi_worker.economics import record_cost_alerts
+    with session_scope() as db:
+        assert record_cost_alerts(db, utcnow(), 20) == 1
+    with session_scope() as db:
+        assert record_cost_alerts(db, utcnow(), 20) == 0  # once per org and cycle
+
+    # Pause and resume both need a reason, and both are audited.
+    path = f"/v1/admin/sources/{src.id}"
+    assert new_client().post(f"{path}/pause", json={}, headers=ADMIN).status_code == 422
+    assert new_client().post(f"{path}/pause", json={"reason": "cost spike"}, headers=ADMIN).status_code == 200
+    assert new_client().post(f"{path}/resume", json={}, headers=ADMIN).status_code == 422
+    assert new_client().post(f"{path}/resume", json={"reason": "rate fixed"}, headers=ADMIN).status_code == 200
+    with session_scope() as db:
+        reasons = [d["reason"] for d in db.execute(select(AuditLog.details).where(
+            AuditLog.action.in_(("source.paused", "source.resumed"))).order_by(AuditLog.created_at)).scalars()]
+    assert reasons == ["cost spike", "rate fixed"]

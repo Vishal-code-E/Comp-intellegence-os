@@ -1,17 +1,19 @@
-"""Billing pieces that need no database: price map, billing state,
-Stripe payload parsing and webhook verification."""
+"""Billing pieces that need no database: price map, margins, billing
+state, Stripe payload parsing and webhook verification."""
 
 from __future__ import annotations
 
 import json
 import time
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 
 import pytest
 import stripe
 
 from comi_core.models import Subscription
 from comi_worker.billing import BillingError, PriceEntry, billing_state, parse_price_map, price_for, snapshot_time
+from comi_worker.economics import cost_share, gross_margin, minor_to_usd
 from comi_worker.stripe_billing import invoice_snapshot, subscription_snapshot, verify
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
@@ -29,6 +31,23 @@ def test_price_map_parsing():
                 "price_a=plan:growth@x", "price_a=plan:growth@1,price_a=plan:business@1"):
         with pytest.raises(ValueError):
             parse_price_map(bad)
+
+
+def test_gross_margin_in_minor_units():
+    m = gross_margin(4900, Decimal("12.00"))
+    assert (m.revenue_usd, m.margin_usd, m.margin_pct) == (Decimal("49.00"), Decimal("37.00000000"), 75.51)
+    loss = gross_margin(1900, Decimal("25.5"))
+    assert loss.margin_usd == Decimal("-6.50000000") and loss.margin_pct == -34.21
+    free = gross_margin(0, Decimal("0.3"))
+    assert free.margin_pct is None and free.margin_usd == Decimal("-0.30000000")
+    assert gross_margin(1, Decimal("0")).margin_pct == 100.0
+    assert minor_to_usd(1) == Decimal("0.01") and minor_to_usd(19900) == Decimal("199.00")
+
+
+def test_cost_share():
+    assert cost_share(Decimal("9.80"), 4900) == 0.2
+    assert cost_share(Decimal("12"), 4900) == 0.2449
+    assert cost_share(Decimal("1"), 0) is None
 
 
 def _sub(**kw) -> Subscription:

@@ -75,6 +75,10 @@
     "shared_savings_usd": {
       "title": "Shared Savings Usd",
       "type": "string"
+    },
+    "render_cost_usd": {
+      "title": "Render Cost Usd",
+      "type": "string"
     }
   },
   "required": [
@@ -92,7 +96,8 @@
     "render_ratio",
     "retry_rate",
     "cost_usd",
-    "shared_savings_usd"
+    "shared_savings_usd",
+    "render_cost_usd"
   ],
   "title": "SourceCostRow",
   "type": "object"

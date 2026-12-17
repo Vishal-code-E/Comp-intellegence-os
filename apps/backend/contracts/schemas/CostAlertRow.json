@@ -1,0 +1,44 @@
+{
+  "properties": {
+    "org_id": {
+      "format": "uuid",
+      "title": "Org Id",
+      "type": "string"
+    },
+    "org_name": {
+      "title": "Org Name",
+      "type": "string"
+    },
+    "plan_code": {
+      "title": "Plan Code",
+      "type": "string"
+    },
+    "cycle_cost_usd": {
+      "title": "Cycle Cost Usd",
+      "type": "string"
+    },
+    "monthly_price_usd": {
+      "title": "Monthly Price Usd",
+      "type": "string"
+    },
+    "share": {
+      "title": "Share",
+      "type": "number"
+    },
+    "threshold_pct": {
+      "title": "Threshold Pct",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "org_id",
+    "org_name",
+    "plan_code",
+    "cycle_cost_usd",
+    "monthly_price_usd",
+    "share",
+    "threshold_pct"
+  ],
+  "title": "CostAlertRow",
+  "type": "object"
+}

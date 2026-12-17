@@ -1,4 +1,5 @@
 {
+  "description": "Pause or resume: the reason is recorded in the audit log.",
   "properties": {
     "reason": {
       "maxLength": 500,

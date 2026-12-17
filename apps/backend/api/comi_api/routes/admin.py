@@ -16,15 +16,18 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import Integer, case, cast, func, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
 from comi_contracts.admin import (
-    AdminConsoleOut, ConsoleTotals, OrgCostRow, QueueHealth, SourceCostRow, SourcePauseIn, SourceStateOut,
+    AdminConsoleOut, ConsoleTotals, CostAlertRow, OrgCostRow, PlanCostRow, QueueHealth, SourceCostRow,
+    SourcePauseIn, SourceStateOut,
 )
 from comi_core.models import (
-    AuditLog, CostAllocation, Delivery, FetchRun, Organization, Outbox, PublicSource, QuotaReservation,
-    UsageLedger, User, Watch, utcnow,
+    AuditLog, BillingInvoice, CostAllocation, Delivery, FetchRun, Organization, Outbox, Plan, PublicSource,
+    QuotaReservation, Subscription, UsageLedger, User, Watch, utcnow,
 )
+from comi_worker import economics
 from comi_core.settings import get_settings
 from comi_worker.plans import INACTIVE_WATCH_STATES
 from comi_worker.scheduler import SCHEDULABLE
@@ -78,8 +81,10 @@ def _age(now, ts) -> int | None:
 @router.get("/console", response_model=AdminConsoleOut)
 def console(days: int = Query(default=30, ge=1, le=366), _: Operator = Depends(require_staff),
             db: Session = Depends(get_session)):
-    """Cost by source and organization, render ratio, retry rate, shared-fetch
-    savings and queue health over the last ``days`` days."""
+    """Cost by source, organization and plan (browser renders included and
+    shown separately), revenue and gross margin per organization, render
+    ratio, retry rate, shared-fetch savings, cost alerts and queue health
+    over the last ``days`` days."""
     now = utcnow()
     since = now - timedelta(days=days)
     in_window = FetchRun.started_at >= since
@@ -103,6 +108,7 @@ def console(days: int = Query(default=30, ge=1, le=366), _: Operator = Depends(r
             func.sum(cast(is_check & (FetchRun.http_requests > 1), Integer)),
             func.coalesce(func.sum(FetchRun.estimated_cost_usd), 0),
             func.coalesce(func.sum(FetchRun.estimated_cost_usd * case((n_orgs > 1, n_orgs - 1), else_=0)), 0),
+            func.coalesce(func.sum(case((~is_check, FetchRun.estimated_cost_usd), else_=0)), 0),
         )
         .outerjoin(served, served.c.run_id == FetchRun.id)
         .where(in_window).group_by(FetchRun.source_id)
@@ -124,34 +130,19 @@ def console(days: int = Query(default=30, ge=1, le=366), _: Operator = Depends(r
         if source_ids else []
     source_rows = []
     for src in sources:
-        runs, failed, rendered, retried, cost, savings = per_source.get(src.id, (0, 0, 0, 0, ZERO, ZERO))
+        runs, failed, rendered, retried, cost, savings, render_cost = per_source.get(
+            src.id, (0, 0, 0, 0, ZERO, ZERO, ZERO))
         source_rows.append(SourceCostRow(
             source_id=src.id, canonical_url=src.canonical_url, host=src.host, policy_status=src.policy_status,
             policy_reason=src.policy_reason, health_status=src.health_status, last_success_at=src.last_success_at,
             active_watches=watches_per_source.get(src.id, 0), orgs_served=orgs_per_source.get(src.id, 0),
             runs=runs, failed_runs=failed or 0, render_ratio=_ratio(rendered or 0, runs),
             retry_rate=_ratio(retried or 0, runs), cost_usd=_usd(cost), shared_savings_usd=_usd(savings),
+            render_cost_usd=_usd(render_cost),
         ))
     source_rows.sort(key=lambda r: (Decimal(r.cost_usd), r.runs), reverse=True)
 
-    org_rows = []
-    alloc = db.execute(
-        select(CostAllocation.org_id, Organization.name, func.sum(CostAllocation.amount_usd),
-               func.count(func.distinct(CostAllocation.fetch_run_id)))
-        .join(FetchRun, FetchRun.id == CostAllocation.fetch_run_id)
-        .join(Organization, Organization.id == CostAllocation.org_id)
-        .where(in_window).group_by(CostAllocation.org_id, Organization.name)
-    ).all()
-    committed = dict(db.execute(
-        select(UsageLedger.org_id, func.sum(UsageLedger.quantity))
-        .where(UsageLedger.created_at >= since, UsageLedger.metric == "checks_per_cycle")
-        .group_by(UsageLedger.org_id)
-    ).all())
-    for org_id, name, amount, runs in alloc:
-        org_rows.append(OrgCostRow(org_id=org_id, org_name=name, allocated_usd=_usd(amount), runs_served=runs,
-                                   checks_committed=int(committed.get(org_id, 0))))
-    org_rows.sort(key=lambda r: Decimal(r.allocated_usd), reverse=True)
-
+    org_rows, plan_rows, alerts = _economics(db, now, since)
     unallocated = db.execute(
         select(func.coalesce(func.sum(CostAllocation.amount_usd), 0))
         .join(FetchRun, FetchRun.id == CostAllocation.fetch_run_id)
@@ -168,9 +159,103 @@ def console(days: int = Query(default=30, ge=1, le=366), _: Operator = Depends(r
         shared_savings_usd=_usd(sum((r[5] for r in per_source.values()), ZERO)),
         deliveries=db.execute(select(func.count()).select_from(Delivery).where(Delivery.created_at >= since)
                               ).scalar_one(),
+        render_cost_usd=_usd(sum((r[6] for r in per_source.values()), ZERO)),
+        **_totals_margin(db, since, org_rows),
     )
     return AdminConsoleOut(generated_at=now, window_days=days, totals=totals, sources=source_rows, orgs=org_rows,
-                           queue=_queue(db, now))
+                           plans=plan_rows, cost_alerts=alerts,
+                           cost_alert_share_pct=get_settings().cost_alert_share_pct, queue=_queue(db, now))
+
+
+def _paid(since):
+    return ((BillingInvoice.status == "paid") & (BillingInvoice.paid_at >= since))
+
+
+def _totals_margin(db: Session, since, org_rows: list[OrgCostRow]) -> dict:
+    revenue_minor = db.execute(select(func.coalesce(func.sum(BillingInvoice.revenue_minor), 0))
+                               .where(_paid(since), BillingInvoice.currency == "USD")).scalar_one()
+    other = db.execute(select(func.count()).select_from(BillingInvoice)
+                       .where(_paid(since), BillingInvoice.currency != "USD")).scalar_one()
+    m = economics.gross_margin(int(revenue_minor), sum((Decimal(r.allocated_usd) for r in org_rows), ZERO))
+    return {"revenue_usd": str(m.revenue_usd), "gross_margin_usd": str(m.margin_usd),
+            "gross_margin_pct": m.margin_pct, "non_usd_invoices": other}
+
+
+def _economics(db: Session, now, since) -> tuple[list[OrgCostRow], list[PlanCostRow], list[CostAlertRow]]:
+    """Per-organization cost (renders separately), revenue and margin over
+    the window, cycle cost against the monthly price, and plan totals."""
+    is_render = FetchRun.slot_key.startswith("render:")
+    alloc = {r[0]: r[1:] for r in db.execute(
+        select(CostAllocation.org_id, func.sum(CostAllocation.amount_usd),
+               func.coalesce(func.sum(case((is_render, CostAllocation.amount_usd), else_=0)), 0),
+               func.count(func.distinct(CostAllocation.fetch_run_id)))
+        .join(FetchRun, FetchRun.id == CostAllocation.fetch_run_id)
+        .where(in_window_runs(since), CostAllocation.org_id.is_not(None)).group_by(CostAllocation.org_id)
+    ).all()}
+    revenue = dict(db.execute(
+        select(BillingInvoice.org_id, func.sum(BillingInvoice.revenue_minor))
+        .where(_paid(since), BillingInvoice.currency == "USD").group_by(BillingInvoice.org_id)
+    ).all())
+    committed = dict(db.execute(
+        select(UsageLedger.org_id, func.sum(UsageLedger.quantity))
+        .where(UsageLedger.created_at >= since, UsageLedger.metric == "checks_per_cycle")
+        .group_by(UsageLedger.org_id)
+    ).all())
+    current = {org_id: (sub, plan, cost) for org_id, _n, sub, plan, cost in economics.cycle_costs(db, now)}
+    latest_plan = {r[0]: r[1] for r in db.execute(
+        select(Subscription.org_id, Plan).ext(distinct_on(Subscription.org_id)).join(Plan, Plan.id == Subscription.plan_id)
+        .order_by(Subscription.org_id, Subscription.current_period_start.desc())
+    ).all()}
+    org_ids = set(alloc) | set(revenue)
+    names = dict(db.execute(select(Organization.id, Organization.name).where(Organization.id.in_(org_ids))).all()) \
+        if org_ids else {}
+    threshold = get_settings().cost_alert_share_pct
+    rows: list[OrgCostRow] = []
+    alerts: list[CostAlertRow] = []
+    for org_id in org_ids:
+        amount, render, runs = alloc.get(org_id, (ZERO, ZERO, 0))
+        m = economics.gross_margin(int(revenue.get(org_id) or 0), Decimal(amount or 0))
+        plan = latest_plan.get(org_id)
+        price = cycle_cost = share = None
+        if org_id in current:
+            sub, cur_plan, cycle_cost = current[org_id]
+            price = economics.monthly_price_minor(db, org_id, cur_plan, now)
+            share = economics.cost_share(cycle_cost, price)
+        alert = share is not None and share * 100 > threshold
+        rows.append(OrgCostRow(
+            org_id=org_id, org_name=names.get(org_id, ""), plan_code=plan.code if plan else None,
+            allocated_usd=_usd(amount), render_cost_usd=_usd(render), runs_served=runs,
+            checks_committed=int(committed.get(org_id, 0)), revenue_usd=str(m.revenue_usd),
+            gross_margin_usd=str(m.margin_usd), gross_margin_pct=m.margin_pct,
+            monthly_price_usd=str(economics.minor_to_usd(price)) if price is not None else None,
+            cycle_cost_usd=_usd(cycle_cost), cycle_cost_share=share, cost_alert=alert,
+        ))
+        if alert and plan is not None and price is not None and share is not None:
+            alerts.append(CostAlertRow(org_id=org_id, org_name=names.get(org_id, ""), plan_code=plan.code,
+                                       cycle_cost_usd=_usd(cycle_cost), monthly_price_usd=str(
+                                           economics.minor_to_usd(price)), share=share, threshold_pct=threshold))
+    rows.sort(key=lambda r: Decimal(r.allocated_usd), reverse=True)
+    alerts.sort(key=lambda a: a.share, reverse=True)
+
+    by_plan: dict[str, list[OrgCostRow]] = {}
+    for r in rows:
+        by_plan.setdefault(r.plan_code or "none", []).append(r)
+    plan_names = {p.code: p.name for p in latest_plan.values()}
+    plan_rows = []
+    for code, members in sorted(by_plan.items()):
+        cost = sum((Decimal(r.allocated_usd) for r in members), ZERO)
+        rev_minor = sum(int(revenue.get(r.org_id) or 0) for r in members)
+        m = economics.gross_margin(rev_minor, cost)
+        plan_rows.append(PlanCostRow(
+            plan_code=code, plan_name=plan_names.get(code, code), orgs=len(members), allocated_usd=_usd(cost),
+            render_cost_usd=_usd(sum((Decimal(r.render_cost_usd) for r in members), ZERO)),
+            revenue_usd=str(m.revenue_usd), gross_margin_usd=str(m.margin_usd), gross_margin_pct=m.margin_pct,
+        ))
+    return rows, plan_rows, alerts
+
+
+def in_window_runs(since):
+    return FetchRun.started_at >= since
 
 
 def _queue(db: Session, now) -> QueueHealth:
@@ -226,8 +311,9 @@ def pause_source(source_id: uuid.UUID, body: SourcePauseIn, request: Request,
 
 
 @router.post("/sources/{source_id}/resume", response_model=SourceStateOut)
-def resume_source(source_id: uuid.UUID, request: Request, op: Operator = Depends(require_staff),
-                  db: Session = Depends(get_session)):
+def resume_source(source_id: uuid.UUID, body: SourcePauseIn, request: Request,
+                  op: Operator = Depends(require_staff), db: Session = Depends(get_session)):
+    """Resume collection; the reason is required and audited."""
     src = db.get(PublicSource, source_id, with_for_update=True)
     if src is None:
         raise not_found("source")
@@ -235,6 +321,6 @@ def resume_source(source_id: uuid.UUID, request: Request, op: Operator = Depends
         raise ApiError(409, "source_not_paused", "the source is not paused by an operator",
                        {"policy_status": src.policy_status})
     src.policy_status, src.policy_reason = "approved", None
-    _audit(db, request, op, "source.resumed", src, None)
+    _audit(db, request, op, "source.resumed", src, body.reason)
     db.commit()
     return SourceStateOut(source_id=src.id, policy_status=src.policy_status, policy_reason=src.policy_reason)

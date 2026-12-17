@@ -35,6 +35,33 @@
     "deliveries": {
       "title": "Deliveries",
       "type": "integer"
+    },
+    "render_cost_usd": {
+      "title": "Render Cost Usd",
+      "type": "string"
+    },
+    "revenue_usd": {
+      "title": "Revenue Usd",
+      "type": "string"
+    },
+    "gross_margin_usd": {
+      "title": "Gross Margin Usd",
+      "type": "string"
+    },
+    "gross_margin_pct": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Gross Margin Pct"
+    },
+    "non_usd_invoices": {
+      "title": "Non Usd Invoices",
+      "type": "integer"
     }
   },
   "required": [
@@ -46,7 +73,12 @@
     "render_ratio",
     "retry_rate",
     "shared_savings_usd",
-    "deliveries"
+    "deliveries",
+    "render_cost_usd",
+    "revenue_usd",
+    "gross_margin_usd",
+    "gross_margin_pct",
+    "non_usd_invoices"
   ],
   "title": "ConsoleTotals",
   "type": "object"

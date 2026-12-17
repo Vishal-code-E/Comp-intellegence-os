@@ -39,6 +39,7 @@ app.conf.update(
         "roll-over-subscriptions": {"task": "comi.roll_over_subscriptions", "schedule": 300.0},
         "reconcile-billing": {"task": "comi.reconcile_billing", "schedule": 3600.0},
         "retry-billing-events": {"task": "comi.retry_billing_events", "schedule": 300.0},
+        "cost-alerts": {"task": "comi.cost_alerts", "schedule": 3600.0},
     },
 )
 
@@ -149,6 +150,16 @@ def retry_billing_events() -> int:
     with session_scope() as session:
         gateway.ensure_prices(session)
         return retry_failed(session, utcnow())
+
+
+@app.task(name="comi.cost_alerts")
+def cost_alerts() -> int:
+    """Queue an operator alert for organizations whose cost this cycle
+    exceeds COMI_COST_ALERT_SHARE_PCT of their monthly price."""
+    from comi_worker.economics import record_cost_alerts
+
+    with session_scope() as session:
+        return record_cost_alerts(session, utcnow(), settings.cost_alert_share_pct)
 
 
 @app.task(name="comi.expire_invitations")
