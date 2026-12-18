@@ -238,16 +238,118 @@ founder/engineering decision.
   audited with the actor (staff user, or the admin token) and request ID.
   Reading the console is not audited.
 
+## Signalmark web app (frontend)
+
+The approved design (prototype and Phase 1 screens) is built into
+`apps/frontend` as a real marketing site and a real application on the API.
+The earlier browser-only demo (`/demo`, sample data, `/system`) was removed:
+every signed-in screen reads and writes through `/v1`.
+
+- **Routes**: public `/` (home), `/contact`, `/login`, `/register[?plan=]`,
+  `/verify-email`, `/invites/accept`. Signed in: `/app` (picks the last
+  workspace), `/onboarding`, `/orgs/{id}/overview|watchlist|watchlist/{watchId}|
+  setup|feed|feed/{eventId}|brief|saved|team|usage|billing|audit|settings`,
+  `/admin` (staff). The session gate (`proxy.ts`) covers the signed-in
+  routes; public pages handle a missing session themselves and are never
+  sent to "session ended".
+- **Shell**: 238px sidebar (205px below 1131px), drawer below 981px,
+  breadcrumbs, workspace switcher over the user's memberships, account
+  menu. The Audit log link shows for Owners and Admins only (the API
+  enforces it).
+- **Tokens**: prototype values kept in `globals.css` and mapped to Tailwind
+  (`navy`, `ink`, `cobalt`, `glacier`, `mist`, `line`, `steel`, …) with the
+  prototype's breakpoints. Light only. Phase 1 component specs: 16px panels,
+  `.flag` badges, `.notice` alerts, table headers, 47px inputs.
+- **Honest states**: no screen shows invented data. The homepage product
+  picture and use-case cards are static illustrations, labelled as such.
+  Mail is described as queued, never sent (invites, verification); the
+  contact form says "received". Unsupported actions say they aren't
+  available (password change, ownership transfer, product/changelog
+  extraction).
+
+New API (all tenant-scoped, RBAC-checked, CSRF on writes):
+
+- `GET /v1/orgs/{id}/events/summary?days=1..90`: whole UTC days including
+  today, the previous window's total, counts by type and competitor, and a
+  zero-filled daily series. Feeds the overview metrics, sparkline, donut
+  and the weekly brief.
+- `GET /v1/orgs/{id}/saved`, `GET …/saved/ids`, `PUT|DELETE …/saved/{event_id}`:
+  personal bookmarks (per user and workspace, max 500, idempotent; only
+  events in the workspace's feed). Table `saved_events` (migration 0008).
+- `GET /v1/orgs/{id}/audit?action=&cursor=&limit=`: Owner/Admin, newest first,
+  keyset cursor; details are an allowlist of scalar keys (no request IDs,
+  tokens or free text from other tenants). Index `ix_audit_logs_org_created`.
+- `PATCH /v1/orgs/{id}` (rename, Owner/Admin, audited) and `PATCH /v1/auth/me`
+  (display name, audited).
+- `POST /v1/contact`: public, rate limited per IP and per email
+  (`COMI_CONTACT_RATE_PER_IP`, default 5/hour), stored in the outbox as
+  `support.contact`. Nothing is emailed until an outbox relay exists.
+- Stripe Checkout and the portal now return to `/orgs/{id}/billing`;
+  `/orgs/{id}/usage?billing=…` redirects there for old sessions.
+
+Paste-and-analyze (ported from the `claude/project-thread-hs5ar4` branch):
+
+- **One box, three inputs.** A link or bare domain; a competitor name; or the
+  pricing section pasted as text or HTML. The server classifies the input.
+  Pasted text is turned into plan cards for the existing pricing extractor,
+  so all three go through the same extraction as monitoring.
+- **Names.** `name.com`, `.io`, `.ai` and `.co` are checked in DNS (public
+  addresses only, no page fetched). One match is analyzed; several are
+  returned as `status: "choose"` for the user to pick; none asks for a link.
+  Guessing domains is a convenience, not a claim: the user confirms the site.
+- **Bounds.** Each analysis shares one `RequestBudget` (12 requests,
+  25 seconds), robots.txt included. Robots and address rules are the
+  monitoring ones, so analysis never reads a page monitoring would refuse.
+  Link and name inputs are rate limited per organization (30/hour) and
+  refused while billing has paused checks, like discovery; pasted text
+  never fetches, so it is always allowed and unlimited.
+- **Stateless.** Results are not stored. Analysis fetches are not recorded
+  in the usage or resource ledgers (they are small and rate limited); this
+  is a known gap in cost accounting.
+- **Tracking** has no endpoint of its own: the app reuses an active
+  competitor on the same site, or creates one (Owner/Admin), then creates
+  the watch (Owner/Admin/Analyst). Entitlements, quotas, robots and
+  duplicate checks apply as usual. Pasted input can't be tracked.
+- **Home.** The workspace opens on Analyze (`/orgs/{id}`, `/app`, the
+  workspace switcher and accepted invites land there).
+
+Screens and what they call:
+
+- **Overview**: summary + recent events + saved IDs.
+- **Watchlist / page history**: watches, usage, manual check, pause,
+  resume, archive; `GET /watches/{id}` and events filtered by watch.
+- **Find pages** (MON-02): pick or create a competitor (with website),
+  `POST /competitors/{id}/discover`, poll the job, select pricing
+  candidates (product and release-note pages are listed, not selectable;
+  already-watched pages are marked), server projection
+  (`POST /usage/preview`), then create watches with per-page idempotency
+  keys so a retried confirm never duplicates. Fallback: enter addresses.
+- **Change feed / evidence**: filters in the URL (type, competitor, dates,
+  confidence), save toggles, source health; before/after observations,
+  source, location, confidence, captured values.
+- **Weekly brief**: built in the browser from the summary and every event in
+  the window (`lib/brief.ts`, no invented lines), printable to PDF. Scheduled
+  generation and email delivery are not built.
+- **Team, Usage, Billing, Audit log, Settings, Admin**: existing endpoints
+  plus the new ones above.
+
+Visual differences from the Phase 1 screens: no Notifications page (no
+backend for it); no "All screens"/preview role switcher (roles come from
+the session); the evidence page shows captured values in a disclosure;
+fictional names in marketing illustrations; the workspace switcher lists
+real memberships.
+
 ## Not built yet (deferred by plan)
 
-- Discovery UI in the web app; product and changelog extraction; gzip
-  sitemaps; renderer pool (one page at a time per container today).
+- Product and changelog extraction (discovery lists those pages; they
+  can't be monitored yet); gzip sitemaps; renderer pool.
 - Delivery of outbox messages (`usage.alert`, `subscription.plan_changed`,
-  `billing.*`, `admin.cost_alert`), digests, history limits on the feed.
+  `billing.*`, `admin.cost_alert`, `support.contact`, invites, verification),
+  scheduled weekly digests, notifications, history limits on the feed.
+- Password change and reset, ownership transfer, workspace deletion.
 - S3/R2 evidence storage and retention pruning.
 - Trial expiry: a trial without a Stripe subscription keeps rolling over;
   it should pause checks when the trial ends.
-- Browser e2e (Playwright) runs of the web app; specs exist, not run.
 
 ## Open before taking real payments (go-live checklist)
 

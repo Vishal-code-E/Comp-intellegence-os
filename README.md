@@ -8,7 +8,7 @@ and change detection; no mandatory LLM calls; no CAPTCHA or robots bypass.
 
 ```
 apps/
-  frontend/              Next.js app (for now: research source list)
+  frontend/              Next.js web app: Signalmark marketing site and the signed-in application
   backend/               Python backend (one installable project)
     api/                 FastAPI (comi_api): auth, tenant API, plans/usage, research/admin routes
     worker/              collection, extraction, events, scheduler, plans/quota logic, Celery (comi_worker)
@@ -45,6 +45,9 @@ frontend commands (`npm`) run from `apps/frontend`.
 | MON-02 page discovery: sitemaps, robots sitemaps, RSS/Atom, navigation, common paths; ranked suggestions with reasons | `discovery.py`, `comi_api/routes/competitors.py` |
 | Browser rendering for JavaScript-only pages: isolated network-less Chromium, per-page limits, browser-seconds budget, per-render ledger | `render.py`, `render_check.py`, `browser_worker.py`, `Dockerfile.renderer` |
 | Billing (Stripe, test mode): hosted Checkout, Customer Portal, add-ons, prorated upgrades, cycle-end downgrades, verified idempotent webhooks, payment grace then paused checks | `comi_worker/billing.py`, `stripe_billing.py`, `comi_api/routes/billing.py` |
+| Signalmark web app: marketing site and contact form; signed-in app with overview, watchlist and page history, page discovery, change feed and evidence, weekly brief, saved changes, team, usage, billing, audit log, settings | `apps/frontend/src/app`, `src/components/{shell,signals,setup,watch,usage,marketing}` |
+| Paste-and-analyze: one box for a pricing link, a competitor name (name.com/.io/.ai/.co checked in DNS) or pasted pricing text/HTML; plans and plain highlights back at once, then "Track price changes" through the competitor and watch API | `comi_worker/analyze.py`, `comi_api/routes/analyze.py`, web `/orgs/{id}/analyze` |
+| Workspace API for the app: event summary, saved changes, audit log, workspace rename, profile, contact | `comi_api/routes/events.py`, `workspace.py`, `orgs.py`, `auth.py`, `support.py` |
 | Operator cost console: cost by source, organization and plan (render cost separate), revenue and gross margin, retry rate, shared savings, queue health, cost alerts, audited source pause/resume | `comi_api/routes/admin.py`, `comi_worker/economics.py`, web `/admin` |
 
 ## Develop in VS Code
@@ -70,6 +73,15 @@ runs on http://localhost:8000/docs. Frontend:
 cd apps/frontend && npm install
 COMI_API_URL=http://localhost:8000 COMI_ADMIN_TOKEN=<same as backend .env> npm run dev   # http://localhost:3000
 ```
+
+`/` is the public Signalmark site (works without the API); `/contact` posts
+to the API. The signed-in app starts at `/app` (set
+`COMI_POST_LOGIN_REDIRECT=http://localhost:3000/app`). Frontend checks:
+`npm run typecheck`, `npm test` (Vitest), `npm run build`,
+`npm run e2e:public` (Playwright on the public pages at 390, 768 and 1366px,
+no API needed) and `npm run e2e` (full stack: API, Postgres, fixtures; set
+`E2E_DATABASE_URL` if your test Postgres isn't `comi:comi@localhost:5433`,
+and `PW_CHROMIUM_PATH` to reuse an installed Chromium).
 
 Without Docker, run the backend from `apps/backend` with its `.env` loaded:
 `../../.venv/bin/alembic upgrade head`, then
@@ -132,6 +144,8 @@ Contracts: `apps/backend/contracts/comi_contracts/tenant.py`, exported to
 | POST | `/v1/auth/login` | rate limited per IP and per email (429) |
 | POST | `/v1/auth/logout` | revokes the server-side session |
 | GET | `/v1/auth/me` | user, identities, memberships, `csrf_token` |
+| PATCH | `/v1/auth/me` | `display_name` (blank clears it); audited |
+| POST | `/v1/contact` | public; `name`, `email`, `topic`, `message` → 202 `{status: "received", reference}`; rate limited per IP and email; stored in the outbox (not emailed yet) |
 | POST | `/v1/auth/verify-email`, `/v1/auth/verify-email/resend` | signed, expiring token from the email |
 | GET | `/v1/auth/{provider}/login` | `google` or `microsoft`; OIDC code flow with PKCE (S256), state, nonce. `?link=true` links the provider to the signed-in account |
 | GET | `/v1/auth/{provider}/callback` | validates state, exchanges the code, verifies the ID token (signature, iss, aud, exp, nonce), signs in, 303 to `COMI_POST_LOGIN_REDIRECT` |
@@ -180,6 +194,12 @@ ID-token claims `email` and `xms_edov`.
 | POST | `/v1/orgs/{id}/watches/{wid}/checks` | Owner, Admin, Analyst; reserves one logical check (409 `quota_exhausted`), queues it, returns 202 + `job_id`; rate limited per watch (429) |
 | GET | `/v1/orgs/{id}/events` | all; cursor pagination (`limit`, `cursor`), filters `type` (repeatable), `competitor_id`, `watch_id`, `since`, `until`, `min_confidence` |
 | GET | `/v1/orgs/{id}/events/{eid}` | all; before/after observation and extracted field with evidence location |
+| POST | `/v1/orgs/{id}/analyze` | all; `input` (link, name, or pasted text/HTML) → `input_kind`, `status` (`complete`, `partial`, `empty`, `blocked`, `not_found`, `invalid`, `choose`), plans, highlights, `source_url`, `website`, `competitor_name`, `candidates` (for `choose`), `can_track`. Nothing is stored. Links and names: robots.txt and address checks, 12 requests / 25 s per analysis, `COMI_ANALYZE_RATE_PER_ORG` (30/hour), 409 `billing_paused` while checks are paused. Pasted text never fetches and isn't limited |
+| GET | `/v1/orgs/{id}/events/summary` | all; `days` 1–90 (whole UTC days incl. today): total, previous window total, counts by type and competitor, daily series |
+| GET | `/v1/orgs/{id}/saved` · `/saved/ids` | all; the caller's saved changes in this workspace (newest first) or just their IDs |
+| PUT / DELETE | `/v1/orgs/{id}/saved/{eid}` | all; save (idempotent, max 500, 404 for events outside the feed) or unsave |
+| GET | `/v1/orgs/{id}/audit` | Owner, Admin; `action` prefix, `limit` ≤ 100, keyset `cursor`; allowlisted details only |
+| PATCH | `/v1/orgs/{id}` | Owner, Admin; rename (`name`); audited with the previous name |
 
 Conventions: `x-request-id` on every response and error; errors are
 `{code, message, request_id, details}`; 401 no session, 403 role or CSRF,
