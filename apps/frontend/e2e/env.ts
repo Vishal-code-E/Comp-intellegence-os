@@ -26,7 +26,7 @@ export function apiEnv(): Record<string, string> {
     COMI_SECRET_KEY: randomBytes(48).toString("base64url"),
     COMI_ADMIN_TOKEN: randomBytes(32).toString("base64url"),
     COMI_PUBLIC_API_URL: WEB_URL,
-    COMI_POST_LOGIN_REDIRECT: `${WEB_URL}/`,
+    COMI_POST_LOGIN_REDIRECT: `${WEB_URL}/app`,
     COMI_COOKIE_SECURE: "false",
     COMI_INLINE_CHECKS: "true",
     COMI_RATE_LIMIT_STORAGE: "memory://",

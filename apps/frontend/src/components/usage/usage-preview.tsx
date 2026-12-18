@@ -40,11 +40,11 @@ function PreviewResult({ r }: { r: Schemas["UsagePreviewOut"] }) {
   const o = r.options;
   return (
     <div className="grid gap-3" aria-live="polite" data-testid="usage-preview">
-      <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-        <div><dt className="text-muted-foreground">This cycle ({Math.round(r.cycle.days)} days)</dt><dd className="text-lg font-semibold">{r.proposed.current_cycle_checks.toLocaleString()}</dd></div>
-        <div><dt className="text-muted-foreground">Next cycle ({Math.round(r.next_cycle.days)} days)</dt><dd className="text-lg font-semibold">{r.proposed.next_cycle_checks.toLocaleString()}</dd></div>
-        <div><dt className="text-muted-foreground">Allowance per cycle</dt><dd className="text-lg font-semibold">{(r.allowance ?? 0).toLocaleString()}</dd></div>
-        <div><dt className="text-muted-foreground">Active pages</dt><dd className="text-lg font-semibold">{r.pages.requested} / {r.pages.limit ?? 0}</dd></div>
+      <dl className="grid grid-cols-2 gap-3 text-sm phone:grid-cols-4">
+        <div><dt className="text-steel">This cycle ({Math.round(r.cycle.days)} days)</dt><dd className="text-lg font-semibold">{r.proposed.current_cycle_checks.toLocaleString()}</dd></div>
+        <div><dt className="text-steel">Next cycle ({Math.round(r.next_cycle.days)} days)</dt><dd className="text-lg font-semibold">{r.proposed.next_cycle_checks.toLocaleString()}</dd></div>
+        <div><dt className="text-steel">Allowance per cycle</dt><dd className="text-lg font-semibold">{(r.allowance ?? 0).toLocaleString()}</dd></div>
+        <div><dt className="text-steel">Active pages</dt><dd className="text-lg font-semibold">{r.pages.requested} / {r.pages.limit ?? 0}</dd></div>
       </dl>
       {r.fits ? (
         <Alert tone="info" title="This fits your plan">

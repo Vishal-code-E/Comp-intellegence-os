@@ -21,6 +21,22 @@ const URL_REASONS: Record<string, Explanation> = {
   source_paused: { title: "Collection from this page is paused by our operators", detail: "It will resume automatically; no action is needed." },
 };
 
+const DISCOVERY_REASONS: Record<string, Explanation> = {
+  competitor_changed: { title: "The competitor changed during the search", detail: "Its website or status was edited. Search again." },
+  discovery_timeout: { title: "The search took too long", detail: "The site answered slowly. Try again, or enter page addresses yourself." },
+  discovery_lost: { title: "The search was interrupted", detail: "Try again in a moment." },
+  discovery_queue_unavailable: { title: "Page discovery is temporarily unavailable", detail: "Enter page addresses yourself, or try again later." },
+  request_budget_exhausted: { title: "We checked as many pages as one search allows", detail: "These are the best matches found. Enter any missing page yourself." },
+  discovery_deadline_reached: { title: "The search reached its time limit", detail: "These are the matches found so far. Enter any missing page yourself." },
+};
+
+/** Why a discovery job failed or stopped early (job ``reason``). */
+export function explainDiscovery(reason: string | null | undefined): Explanation | null {
+  if (!reason) return null;
+  return DISCOVERY_REASONS[reason] ?? URL_REASONS[reason] ?? URL_REASONS[`source_${reason}`]
+    ?? { title: "The site couldn't be searched", detail: `Reason: ${reason.replace(/_/g, " ")}.` };
+}
+
 const POLICY_REASONS: Record<string, string> = {
   disallowed: "The site's robots.txt doesn't allow monitoring this page.",
   blocked: "The site blocks automated access (challenge or access denied). We don't bypass blocking.",
@@ -50,7 +66,7 @@ export function explainError(err: unknown): Explanation {
     const what = LIMITS[String(d.metric)] ?? String(d.metric);
     return {
       title: `Your plan's limit for ${what} is reached`,
-      detail: `Limit ${d.limit}, in use ${d.current}. Free one up, or upgrade or add capacity under Usage & billing.`,
+      detail: `Limit ${d.limit}, in use ${d.current}. Free one up, or upgrade or add capacity under Billing.`,
     };
   }
   switch (err.code) {
@@ -65,6 +81,16 @@ export function explainError(err: unknown): Explanation {
     }
     case "quota_exhausted":
       return { title: "No checks left this cycle", detail: `All ${d.limit} checks are used. Checks resume at the next reset; you can still read everything.` };
+    case "competitor_website_required":
+      return { title: "Add the competitor's website first", detail: "Discovery starts from the website's home page." };
+    case "competitor_archived":
+      return { title: "This competitor is archived", detail: "Restore it before finding pages." };
+    case "billing_paused":
+      return { title: "New checks are paused by billing", detail: err.message };
+    case "discovery_queue_unavailable":
+      return DISCOVERY_REASONS.discovery_queue_unavailable;
+    case "saved_limit_reached":
+      return { title: "Your saved list is full", detail: err.message };
     case "duplicate_watch":
       return { title: "You already monitor this page", detail: "Each page can be watched once per workspace." };
     case "watch_blocked":

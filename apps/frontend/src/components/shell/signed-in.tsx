@@ -7,7 +7,7 @@ import { ErrorBlock, LoadingBlock } from "../query-state";
 /** Loads the session (and the CSRF token) before rendering a signed-in page. */
 export function SignedIn({ children }: { children: (me: Schemas["MeOut"]) => React.ReactNode }) {
   const me = useMe();
-  if (me.isPending) return <div className="mx-auto max-w-7xl p-6"><LoadingBlock label="Loading your account" /></div>;
-  if (me.isError) return <div className="mx-auto max-w-7xl p-6"><ErrorBlock error={me.error} onRetry={() => me.refetch()} /></div>;
+  if (me.isPending) return <div className="mx-auto w-[min(1100px,92%)] py-10"><LoadingBlock label="Loading your account" /></div>;
+  if (me.isError) return <div className="mx-auto w-[min(1100px,92%)] py-10"><ErrorBlock error={me.error} onRetry={() => me.refetch()} /></div>;
   return <>{children(me.data)}</>;
 }

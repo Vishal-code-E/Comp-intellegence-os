@@ -83,3 +83,14 @@ describe("RoleGate", () => {
       expect(screen.queryByText("No access") !== null).toBe(!shown);
     });
 });
+
+import { expectsSignedOut } from "../providers";
+
+describe("expectsSignedOut", () => {
+  it("lets public pages handle a missing session themselves", () => {
+    for (const p of ["/", "/login", "/register", "/verify-email", "/invites/accept", "/contact"]) expect(expectsSignedOut(p)).toBe(true);
+  });
+  it("sends app pages to sign in", () => {
+    for (const p of ["/app", "/onboarding", "/orgs/x/feed", "/admin", "/loginx"]) expect(expectsSignedOut(p)).toBe(false);
+  });
+});

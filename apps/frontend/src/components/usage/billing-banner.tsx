@@ -24,7 +24,7 @@ export function BillingBanner({ billing, orgId, role, readOnly }: {
   ) : null;
   if (billing.state === "grace") {
     return (
-      <Alert tone="warning" title="A payment failed" className="mb-4">
+      <Alert tone="warning" title="A payment failed" className="sm-no-print">
         Checks keep running until <strong>{fmtDate(billing.payment_grace_until)}</strong>. After that new checks pause until
         the invoice is paid; your feed, evidence and team stay available. {role !== "owner" && "Ask an owner to update the payment method."}
         {fix}
@@ -33,17 +33,17 @@ export function BillingBanner({ billing, orgId, role, readOnly }: {
   }
   if (billing.state === "paused") {
     return (
-      <Alert tone="danger" title="New checks are paused" className="mb-4">
+      <Alert tone="danger" title="New checks are paused" className="sm-no-print">
         {billing.state_message ?? "Checks are paused by billing."} Nothing has been deleted.
         {billing.state_reason === "subscription_canceled"
-          ? " An owner can subscribe again under Usage & billing."
+          ? " An owner can subscribe again under Billing."
           : role !== "owner" ? " Ask an owner to update the payment method." : null}
         {billing.state_reason !== "subscription_canceled" && fix}
       </Alert>
     );
   }
   return (
-    <Alert tone="info" title="The subscription ends at the end of this cycle" className="mb-4">
+    <Alert tone="info" title="The subscription ends at the end of this cycle" className="sm-no-print">
       After that new checks pause; your data is kept. An owner can resume it from the billing portal.
       {fix}
     </Alert>

@@ -4,13 +4,15 @@ import { api, check, devSupport, expectAccessible, seedWatch, setFixtureVersion,
 test.describe.configure({ mode: "serial" });
 
 test("signed-out screens are accessible", async ({ page }) => {
-  for (const path of ["/login", "/register", "/verify-email", "/invites/accept"]) {
+  for (const path of ["/", "/contact", "/login", "/register", "/verify-email", "/invites/accept"]) {
     await page.goto(path);
     await expect(page.locator("main")).toBeVisible();
     await expectAccessible(page);
   }
 });
 
+// Light only: the Signalmark design defines no dark theme. Emulating an OS
+// dark preference must not change the app.
 for (const scheme of ["light", "dark"] as const) {
   test(`workspace screens are accessible (${scheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
@@ -26,11 +28,13 @@ for (const scheme of ["light", "dark"] as const) {
     await check(page, s, orgId, watchId);
     await check(page, s, orgId, watchId);
     await setFixtureVersion("v1");
+    devSupport("set-limit", orgId, "seats", "5"); // Starter has one seat
     await api(page, s, "POST", `/v1/orgs/${orgId}/invites`, { email: `a11y-${Date.now()}@example.com`, role: "analyst" });
 
     const screens: [string, string][] = [
-      ["watchlist", "Watchlist"], ["feed", "Intelligence feed"], ["usage", "Usage & billing"],
-      ["team", "Team"], ["setup", "Add competitor or pages"],
+      ["analyze", "Analyze pricing"], ["overview", "Overview"], ["watchlist", "Watchlist"], ["feed", "Change feed"], ["brief", "Weekly brief"],
+      ["saved", "Saved"], ["usage", "Usage"], ["billing", "Billing"], ["team", "Team & invites"],
+      ["audit", "Audit log"], ["settings", "Settings"], ["setup", "Find pages"],
     ];
     for (const [path, heading] of screens) {
       await page.goto(`/orgs/${orgId}/${path}`);
@@ -39,8 +43,8 @@ for (const scheme of ["light", "dark"] as const) {
       await expectAccessible(page);
     }
     await page.goto(`/orgs/${orgId}/feed`);
-    await page.getByRole("link", { name: /Evidence and comparison/ }).first().click();
-    await expect(page.getByRole("heading", { name: "Before" })).toBeVisible();
+    await page.getByTestId("event-list").getByRole("link").first().click();
+    await expect(page.getByRole("heading", { name: "Previous observation" })).toBeVisible();
     await expectAccessible(page);
 
     await page.goto(`/orgs/${orgId}/usage`);

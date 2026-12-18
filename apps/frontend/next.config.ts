@@ -11,6 +11,13 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: "/v1/:path*", destination: `${API}/v1/:path*` }];
   },
+  async redirects() {
+    // Stripe used to return to the usage page; billing now has its own.
+    return [{
+      source: "/orgs/:orgId/usage", has: [{ type: "query", key: "billing" }],
+      destination: "/orgs/:orgId/billing", permanent: false,
+    }];
+  },
   async headers() {
     return [
       {

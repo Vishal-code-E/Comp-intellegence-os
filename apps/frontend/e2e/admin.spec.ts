@@ -25,5 +25,7 @@ test("staff pause a source from the cost console and customers see it paused", a
 
   await page.goto("/admin");
   await row.getByRole("button", { name: `Resume ${url}` }).click();
+  await page.getByRole("dialog").getByLabel("Reason").fill("site confirmed the new rate");
+  await page.getByRole("dialog").getByRole("button", { name: "Resume source" }).click();
   await expect(row).toContainText("approved");
 });

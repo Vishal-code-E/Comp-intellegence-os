@@ -11,7 +11,7 @@ test("quota exhausted: checks pause, reads stay available, alerts show", async (
 
   await page.goto(`/orgs/${orgId}/watchlist`);
   await expect(page.getByRole("alert").filter({ hasText: "Quota exhausted" })).toBeVisible();
-  const checkNow = page.getByTestId("watch-row").getByRole("button", { name: /Check .* now, 0 checks left/ });
+  const checkNow = page.getByTestId("watch-row").getByRole("button", { name: /^Check now\s+for .*\s\(0 left\)$/ });
   await expect(checkNow).toBeDisabled();
   await expect(checkNow).toHaveAccessibleDescription("No checks left this cycle.");
   await expect(page.getByTestId("watch-row")).toContainText("After reset");
@@ -23,12 +23,12 @@ test("quota exhausted: checks pause, reads stay available, alerts show", async (
   expect(body.code).toBe("quota_exhausted");
   expect(body.request_id).toBeTruthy();
 
-  await page.getByRole("link", { name: "Usage & billing" }).click();
+  await page.getByRole("link", { name: "Usage", exact: true }).click();
   await expect(page.getByTestId("checks-remaining")).toHaveText("0");
   await expect(page.getByRole("alert").filter({ hasText: "Quota exhausted" })).toBeVisible();
   // Feed and evidence stay readable.
-  await page.getByRole("link", { name: "Intelligence feed" }).click();
-  await expect(page.getByRole("heading", { name: "Intelligence feed" })).toBeVisible();
+  await page.getByRole("link", { name: "Change feed", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Change feed" })).toBeVisible();
   await expect(page.getByText(/No competitor changes yet|Price/).first()).toBeVisible();
 });
 
@@ -38,9 +38,9 @@ test("usage alerts at 70 and 90 percent", async ({ page }) => {
   devSupport("set-limit", orgId, "checks_per_cycle", "10");
   for (let i = 0; i < 7; i++) await check(page, s, orgId, watchId);
   await page.goto(`/orgs/${orgId}/usage`);
-  await expect(page.getByRole("alert").filter({ hasText: "70% of this cycle's checks used" })).toBeVisible();
+  await expect(page.getByText("70% of this cycle's checks used")).toBeVisible();
   for (let i = 0; i < 2; i++) await check(page, s, orgId, watchId);
   await page.reload();
-  await expect(page.getByRole("alert").filter({ hasText: "90% of this cycle's checks used" })).toBeVisible();
+  await expect(page.getByText("90% of this cycle's checks used")).toBeVisible();
   await expect(page.getByTestId("checks-remaining")).toHaveText("1");
 });

@@ -17,15 +17,15 @@ export function QuotaBanner({ usage }: { usage: Schemas["UsageOut"] }) {
   const reset = fmtDate(usage.next_reset);
   if (level === 100) {
     return (
-      <Alert tone="danger" title="Quota exhausted: new checks are paused" className="mb-4">
+      <Alert tone="danger" title="Quota exhausted: new checks are paused" className="sm-no-print">
         All {limit ?? 0} checks for this cycle are used. Checks resume on {reset}. You can still read your feed and evidence.
-        Add checks or upgrade under Usage &amp; billing.
+        Add checks or upgrade under Billing.
       </Alert>
     );
   }
   if (level === 0) return null;
   return (
-    <Alert tone="warning" title={`${level}% of this cycle's checks used`} className="mb-4">
+    <Alert tone="warning" title={`${level}% of this cycle's checks used`} className="sm-no-print">
       {used} of {limit} used, {remaining} left until {reset}.
     </Alert>
   );

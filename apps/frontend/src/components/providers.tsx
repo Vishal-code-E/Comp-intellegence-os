@@ -1,6 +1,5 @@
 "use client";
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ThemeProvider } from "next-themes";
 import * as React from "react";
 import { Toaster } from "sonner";
 import { ApiError, setCsrfToken } from "@/lib/api/client";
@@ -10,10 +9,18 @@ function sessionEnded(err: unknown) {
   return err instanceof ApiError && err.status === 401 && err.code === "unauthenticated";
 }
 
+/** Public pages that handle being signed out themselves: a 401 there is
+ * expected, not an ended session. */
+const SIGNED_OUT_OK = ["/login", "/register", "/verify-email", "/invites/", "/contact"];
+
+export function expectsSignedOut(pathname: string) {
+  return pathname === "/" || SIGNED_OUT_OK.some((p) => pathname === p || pathname.startsWith(p.endsWith("/") ? p : `${p}/`));
+}
+
 function toLogin() {
   setCsrfToken(null);
   const here = window.location.pathname + window.location.search;
-  if (!window.location.pathname.startsWith("/login")) {
+  if (!expectsSignedOut(window.location.pathname)) {
     window.location.assign(`/login?expired=1&next=${encodeURIComponent(here)}`);
   }
 }
@@ -38,11 +45,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
       }),
   );
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-      <QueryClientProvider client={client}>
-        {children}
-        <Toaster richColors closeButton position="top-right" />
-      </QueryClientProvider>
-    </ThemeProvider>
+    <QueryClientProvider client={client}>
+      {children}
+      {/* Prototype toast: navy, bottom centre. Errors keep their rich colours. */}
+      <Toaster richColors position="bottom-center"
+        toastOptions={{ classNames: { default: "!bg-navy !text-white !border-navy !rounded-xl !font-sans" } }} />
+    </QueryClientProvider>
   );
 }

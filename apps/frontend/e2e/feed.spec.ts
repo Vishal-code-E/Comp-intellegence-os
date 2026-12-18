@@ -18,7 +18,8 @@ test("feed shows confirmed changes, filters them, and keeps fetch failures in he
   const total = await events.count();
   await expect(events.filter({ hasText: "Price increase" }).first()).toBeVisible();
 
-  // Type filter (kept in the URL so it can be shared).
+  // Type filter (kept in the URL so it can be shared). More filters sit behind a toggle.
+  await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByRole("checkbox", { name: "Price decrease" }).check();
   await expect(page).toHaveURL(/type=price_decrease/);
   const decreases = await page.getByTestId("event-list").count();
@@ -31,19 +32,31 @@ test("feed shows confirmed changes, filters them, and keeps fetch failures in he
   // Confidence and date filters.
   await page.getByLabel("Minimum confidence").selectOption("0.9");
   await expect(page).toHaveURL(/confidence=0.9/);
-  await page.getByLabel("From").fill("2000-01-01");
-  await page.getByLabel("To").fill("2000-01-02");
+  await page.getByLabel("From", { exact: true }).fill("2000-01-01");
+  await page.getByLabel("To", { exact: true }).fill("2000-01-02");
   await expect(page.getByText("No events match these filters")).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(events).toHaveCount(total);
 
   // Detail: before/after, evidence URL, observation time, confidence.
-  await events.filter({ hasText: "Price increase" }).first().getByRole("link", { name: /Evidence and comparison/ }).click();
-  await expect(page.getByRole("heading", { name: "Before" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "After" })).toBeVisible();
+  await events.filter({ hasText: "Price increase" }).first().getByRole("link").first().click();
+  await expect(page.getByRole("heading", { name: "Previous observation" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Confirmed observation" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Evidence URL/ })).toHaveAttribute("href", url);
   await expect(page.getByText(/% (high|medium|low) confidence/).first()).toBeVisible();
+  await page.getByText("View captured values").click();
+  await expect(page.getByRole("heading", { name: "Before" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "After" })).toBeVisible();
   await expect(page.getByText("Observed").first()).toBeVisible();
+
+  // Save it, and find it under Saved.
+  await page.getByRole("button", { name: /^Save/ }).click();
+  await page.goto(`/orgs/${orgId}/saved`);
+  await expect(page.getByRole("list", { name: "Saved changes" }).getByRole("listitem")).toHaveCount(1);
+
+  // The weekly brief is built from the same confirmed events.
+  await page.goto(`/orgs/${orgId}/brief`);
+  await expect(page.getByTestId("brief-headline")).toContainText("confirmed change");
 
 });
 

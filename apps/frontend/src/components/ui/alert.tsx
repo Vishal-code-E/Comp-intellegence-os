@@ -2,11 +2,12 @@ import { AlertTriangle, CircleAlert, Info, OctagonAlert } from "lucide-react";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
+/** The handoff's `.notice`. */
 const TONES = {
-  info: { icon: Info, cls: "border-sky-300 bg-sky-50 text-sky-950 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-50" },
-  warning: { icon: AlertTriangle, cls: "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-50" },
-  danger: { icon: OctagonAlert, cls: "border-red-300 bg-red-50 text-red-950 dark:border-red-800 dark:bg-red-950 dark:text-red-50" },
-  neutral: { icon: CircleAlert, cls: "border-border bg-muted text-foreground" },
+  info: { icon: Info, cls: "border-[#d2e5ff] bg-[#edf4ff] text-[#245291]" },
+  warning: { icon: AlertTriangle, cls: "border-[#fae9c6] bg-[#fff6e6] text-[#885003]" },
+  danger: { icon: OctagonAlert, cls: "border-[#f6cfd8] bg-[#fff0f3] text-[#93263c]" },
+  neutral: { icon: CircleAlert, cls: "border-line bg-mist text-[#3f4f69]" },
 } as const;
 
 export function Alert({ tone = "info", title, children, className, role }: {
@@ -15,11 +16,12 @@ export function Alert({ tone = "info", title, children, className, role }: {
 }) {
   const { icon: Icon, cls } = TONES[tone];
   return (
-    <div role={role ?? (tone === "danger" ? "alert" : "status")} className={cn("flex gap-3 rounded-lg border p-4 text-sm", cls, className)}>
-      <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
-      <div className="grid gap-1">
-        <p className="font-medium">{title}</p>
-        {children && <div className="opacity-90">{children}</div>}
+    <div role={role ?? (tone === "danger" ? "alert" : "status")}
+      className={cn("flex items-start gap-3 rounded-[11px] border p-3 text-[0.93rem] [overflow-wrap:anywhere] tablet:px-[17px] tablet:py-[15px]", cls, className)}>
+      <Icon aria-hidden className="mt-0.5 size-[18px] shrink-0" />
+      <div className="grid min-w-0 gap-1">
+        <p className="font-bold">{title}</p>
+        {children && <div>{children}</div>}
       </div>
     </div>
   );

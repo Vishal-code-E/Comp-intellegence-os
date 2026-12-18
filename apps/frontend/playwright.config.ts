@@ -1,8 +1,13 @@
 import { defineConfig, devices } from "@playwright/test";
 import { API_PORT, API_URL, apiEnv, BACKEND, FIXTURE_PORT, FIXTURES, PYTHON, WEB_PORT, WEB_URL } from "./e2e/env";
 
+// Set PW_CHROMIUM_PATH to reuse an already installed Chromium.
+const launchOptions = process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {};
+
 export default defineConfig({
   testDir: "./e2e",
+  // Public-page specs run under playwright.public.config.ts (no API needed).
+  testIgnore: "public/**",
   // One worker: tests share the fixture server's switchable state.
   workers: 1,
   fullyParallel: false,
@@ -14,6 +19,7 @@ export default defineConfig({
     baseURL: WEB_URL,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    launchOptions,
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [

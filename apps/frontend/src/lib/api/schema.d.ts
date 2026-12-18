@@ -86,7 +86,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update Me
+         * @description Change the caller's display name (blank clears it).
+         */
+        patch: operations["update_me_v1_auth_me_patch"];
         trace?: never;
     };
     "/v1/auth/verify-email": {
@@ -212,7 +216,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update Org
+         * @description Rename the workspace (Owner and Admin).
+         */
+        patch: operations["update_org_v1_orgs__org_id__patch"];
         trace?: never;
     };
     "/v1/orgs/{org_id}/members": {
@@ -687,6 +695,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/events/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Summarize Events
+         * @description Counts for the overview and weekly brief: totals by type, competitor
+         *     and UTC day over the last ``days`` whole days (today included), plus the
+         *     total of the same-length window before it.
+         */
+        get: operations["summarize_events_v1_orgs__org_id__events_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/events/{event_id}": {
         parameters: {
             query?: never;
@@ -703,6 +733,128 @@ export interface paths {
         get: operations["read_event_v1_orgs__org_id__events__event_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Saved
+         * @description The caller's saved feed items, most recently saved first.
+         */
+        get: operations["list_saved_v1_orgs__org_id__saved_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/saved/ids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saved Ids */
+        get: operations["saved_ids_v1_orgs__org_id__saved_ids_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/saved/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Event
+         * @description Save a feed item (its ``id``). Saving twice is a no-op.
+         */
+        put: operations["save_event_v1_orgs__org_id__saved__event_id__put"];
+        post?: never;
+        /**
+         * Unsave Event
+         * @description Remove a saved item. Removing one that isn't saved is a no-op.
+         */
+        delete: operations["unsave_event_v1_orgs__org_id__saved__event_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Audit
+         * @description This organization's activity, newest first (Owner and Admin). Operator
+         *     actions on shared sources carry no organization and are never included.
+         */
+        get: operations["list_audit_v1_orgs__org_id__audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Analyze Input
+         * @description Analyze one pasted or typed input. Results are not stored.
+         */
+        post: operations["analyze_input_v1_orgs__org_id__analyze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Contact
+         * @description Accept a message from the public site (rate limited per client).
+         */
+        post: operations["contact_v1_contact_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -956,6 +1108,120 @@ export interface components {
             cost_alert_share_pct: number;
             queue: components["schemas"]["QueueHealth"];
         };
+        /** AnalysisOut */
+        AnalysisOut: {
+            /**
+             * Input Kind
+             * @enum {string}
+             */
+            input_kind: "url" | "name" | "html" | "text" | "invalid";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "complete" | "partial" | "empty" | "blocked" | "not_found" | "invalid" | "choose";
+            /** Message */
+            message: string;
+            /**
+             * Source Url
+             * @description The page the plans came from; null for pasted input
+             */
+            source_url: string | null;
+            /**
+             * Can Track
+             * @description True when the plans came from a public page that can be watched
+             */
+            can_track: boolean;
+            /**
+             * Competitor Name
+             * @description The typed name, or one derived from the page's host
+             */
+            competitor_name: string | null;
+            /**
+             * Website
+             * @description Origin of source_url, for matching or creating a competitor
+             */
+            website: string | null;
+            /**
+             * Candidates
+             * @description status 'choose': websites that match a typed name
+             */
+            candidates: string[];
+            /** Plans */
+            plans: components["schemas"]["AnalyzedPlan"][];
+            /** Highlights */
+            highlights: string[];
+            /** Warnings */
+            warnings: string[];
+            /** Tried Urls */
+            tried_urls: string[];
+        };
+        /** AnalyzeIn */
+        AnalyzeIn: {
+            /** Input */
+            input: string;
+        };
+        /** AnalyzedPlan */
+        AnalyzedPlan: {
+            /** Name */
+            name: string;
+            /**
+             * Price
+             * @description Display label, e.g. '$12 per user / month', 'Free', 'Contact sales'
+             */
+            price: string;
+            /** Amount Minor */
+            amount_minor: number | null;
+            /** Currency */
+            currency: string | null;
+            /** Billing Period */
+            billing_period: string;
+            /** Pricing Unit */
+            pricing_unit: string;
+            /**
+             * Kind
+             * @description amount | free | contact_sales
+             */
+            kind: string;
+            /** Trial Days */
+            trial_days: number | null;
+            /** Confidence */
+            confidence: number;
+        };
+        /** AuditEntry */
+        AuditEntry: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Action */
+            action: string;
+            /** Actor User Id */
+            actor_user_id: string | null;
+            /** Actor Email */
+            actor_email: string | null;
+            /** Actor Name */
+            actor_name: string | null;
+            /** Target */
+            target: string | null;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** AuditPage */
+        AuditPage: {
+            /** Items */
+            items: components["schemas"]["AuditEntry"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** BillingInfo */
         BillingInfo: {
             /** Provider */
@@ -1096,6 +1362,18 @@ export interface components {
             /** Alerts Sent */
             alerts_sent: number[];
         };
+        /** CompetitorCount */
+        CompetitorCount: {
+            /**
+             * Competitor Id
+             * Format: uuid
+             */
+            competitor_id: string;
+            /** Competitor Name */
+            competitor_name: string;
+            /** Count */
+            count: number;
+        };
         /** CompetitorCreate */
         CompetitorCreate: {
             /** Name */
@@ -1165,6 +1443,38 @@ export interface components {
             /** Non Usd Invoices */
             non_usd_invoices: number;
         };
+        /** ContactAccepted */
+        ContactAccepted: {
+            /**
+             * Status
+             * @default received
+             * @constant
+             */
+            status?: "received";
+            /**
+             * Reference
+             * Format: uuid
+             */
+            reference: string;
+        };
+        /** ContactIn */
+        ContactIn: {
+            /** Name */
+            name: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /**
+             * Topic
+             * @default product
+             * @enum {string}
+             */
+            topic?: "product" | "sales" | "billing" | "support" | "other";
+            /** Message */
+            message: string;
+        };
         /** CostAlertRow */
         CostAlertRow: {
             /**
@@ -1223,6 +1533,16 @@ export interface components {
             end: string;
             /** Days */
             days: number;
+        };
+        /** DayCount */
+        DayCount: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Count */
+            count: number;
         };
         /** DiscoveryAccepted */
         DiscoveryAccepted: {
@@ -1331,6 +1651,35 @@ export interface components {
             items: components["schemas"]["FeedEvent"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /**
+         * EventSummary
+         * @description Confirmed changes delivered to this organization's watches in a window
+         *     of whole UTC days ending today.
+         */
+        EventSummary: {
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
+            /** Days */
+            days: number;
+            /** Total */
+            total: number;
+            /** Previous Total */
+            previous_total: number;
+            /** By Type */
+            by_type: components["schemas"]["TypeCount"][];
+            /** By Competitor */
+            by_competitor: components["schemas"]["CompetitorCount"][];
+            /** Daily */
+            daily: components["schemas"]["DayCount"][];
         };
         /** EvidenceField */
         EvidenceField: {
@@ -1836,6 +2185,11 @@ export interface components {
             limits: components["schemas"]["OrgLimits"];
             usage: components["schemas"]["OrgUsage"];
         };
+        /** OrgUpdate */
+        OrgUpdate: {
+            /** Name */
+            name: string;
+        };
         /** OrgUsage */
         OrgUsage: {
             /** Seats Used */
@@ -2002,6 +2356,11 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** ProfileUpdate */
+        ProfileUpdate: {
+            /** Display Name */
+            display_name?: string | null;
+        };
         /** ProjectionOut */
         ProjectionOut: {
             /** Active Pages */
@@ -2061,6 +2420,70 @@ export interface components {
             password: string;
             /** Display Name */
             display_name?: string | null;
+        };
+        /** SavedEvent */
+        SavedEvent: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * Watch Id
+             * Format: uuid
+             */
+            watch_id: string;
+            /**
+             * Competitor Id
+             * Format: uuid
+             */
+            competitor_id: string;
+            /** Competitor Name */
+            competitor_name: string;
+            /** Source Url */
+            source_url: string;
+            /**
+             * Event Type
+             * @enum {string}
+             */
+            event_type: "price_increase" | "price_decrease" | "plan_added" | "plan_removed" | "packaging_change" | "feature_change" | "trial_change" | "release";
+            /** Field Key */
+            field_key: string;
+            /** Old Value */
+            old_value: {
+                [key: string]: unknown;
+            } | null;
+            /** New Value */
+            new_value: {
+                [key: string]: unknown;
+            } | null;
+            /** Confidence */
+            confidence: number;
+            /**
+             * First Seen At
+             * Format: date-time
+             */
+            first_seen_at: string;
+            /**
+             * Confirmed At
+             * Format: date-time
+             */
+            confirmed_at: string;
+            /**
+             * Saved At
+             * Format: date-time
+             */
+            saved_at: string;
+        };
+        /** SavedIds */
+        SavedIds: {
+            /** Ids */
+            ids: string[];
         };
         /** SeatMeter */
         SeatMeter: {
@@ -2219,6 +2642,16 @@ export interface components {
             effective_limits: components["schemas"]["Limits"];
             pending_change: components["schemas"]["PlanChangeOut"] | null;
             billing: components["schemas"]["BillingInfo"];
+        };
+        /** TypeCount */
+        TypeCount: {
+            /**
+             * Event Type
+             * @enum {string}
+             */
+            event_type: "price_increase" | "price_decrease" | "plan_added" | "plan_removed" | "packaging_change" | "feature_change" | "trial_change" | "release";
+            /** Count */
+            count: number;
         };
         /** UsageOut */
         UsageOut: {
@@ -2538,6 +2971,39 @@ export interface operations {
             };
         };
     };
+    update_me_v1_auth_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     verify_email_v1_auth_verify_email_post: {
         parameters: {
             query?: never;
@@ -2720,6 +3186,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_org_v1_orgs__org_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgUpdate"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -3827,6 +4328,39 @@ export interface operations {
             };
         };
     };
+    summarize_events_v1_orgs__org_id__events_summary_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_event_v1_orgs__org_id__events__event_id__get: {
         parameters: {
             query?: never;
@@ -3846,6 +4380,232 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FeedEventDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_saved_v1_orgs__org_id__saved_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedEvent"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saved_ids_v1_orgs__org_id__saved_ids_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedIds"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_event_v1_orgs__org_id__saved__event_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unsave_event_v1_orgs__org_id__saved__event_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_audit_v1_orgs__org_id__audit_get: {
+        parameters: {
+            query?: {
+                /** @description Prefix match, e.g. member. or watch. */
+                action?: string | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analyze_input_v1_orgs__org_id__analyze_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalyzeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    contact_v1_contact_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactAccepted"];
                 };
             };
             /** @description Validation Error */

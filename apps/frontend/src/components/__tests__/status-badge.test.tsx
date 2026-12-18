@@ -36,8 +36,9 @@ describe("StatusBadge", () => {
     expect(screen.getByText("Paused").closest("[data-state]")).toHaveAttribute("title", expect.stringContaining("paused by user"));
   });
 
-  it("hides the icon from assistive technology", () => {
+  it("conveys the state in text, with no icon to announce", () => {
     const { container } = render(<StatusBadge status="active" />);
-    expect(container.querySelector("svg")).toHaveAttribute("aria-hidden");
+    expect(container.querySelector("svg")).toBeNull();
+    expect(container).toHaveTextContent("Active");
   });
 });

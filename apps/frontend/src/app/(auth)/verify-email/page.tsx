@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import * as React from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ErrorBlock, LoadingBlock } from "@/components/query-state";
+import { AuthHeading } from "@/components/auth/auth-heading";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { api, unwrap } from "@/lib/api/client";
@@ -23,15 +24,15 @@ function Verify() {
   }, [token, verify]);
 
   return (
-    <div className="grid gap-4">
-      <h1 className="text-xl font-semibold">Verify email</h1>
+    <div className="grid gap-5">
+      <AuthHeading title="Verify your email" />
       {!token && <Alert tone="danger" title="This link is incomplete">Open the full link from the email.</Alert>}
       {verify.isPending && <LoadingBlock label="Verifying" rows={1} />}
       {verify.isError && <ErrorBlock error={verify.error} />}
       {verify.isSuccess && (
         <>
           <Alert tone="info" title="Your email is verified" />
-          <Button asChild><Link href="/login?verified=1">Sign in</Link></Button>
+          <Button asChild size="hero"><Link href="/login?verified=1">Sign in</Link></Button>
         </>
       )}
     </div>

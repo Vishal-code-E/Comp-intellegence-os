@@ -21,16 +21,16 @@ export const RENDER_NOTES: Record<RenderStatus, Note> = {
 };
 
 const TONE = {
-  info: "text-muted-foreground",
-  warning: "text-amber-800 dark:text-amber-300",
-  danger: "text-red-700 dark:text-red-400",
+  info: "text-steel",
+  warning: "text-[#885003]",
+  danger: "text-alert",
 } as const;
 
 export function RenderNote({ status }: { status: Schemas["WatchOut"]["render_status"] }) {
   if (!status) return null;
   const note = RENDER_NOTES[status];
   return (
-    <p className={`mt-1 max-w-64 text-xs ${TONE[note.tone]}`} data-testid="render-note" data-render-status={status}>
+    <p className={`mt-1.5 max-w-64 text-[0.8rem] ${TONE[note.tone]}`} data-testid="render-note" data-render-status={status}>
       <span className="font-medium">Browser rendering: </span>{note.text}
     </p>
   );

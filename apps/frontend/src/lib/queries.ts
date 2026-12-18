@@ -20,6 +20,12 @@ export const keys = {
   event: (id: string, eid: string) => ["org", id, "event", eid] as const,
   plans: ["plans"] as const,
   console: (days: number) => ["admin", "console", days] as const,
+  summary: (id: string, days: number) => ["org", id, "summary", days] as const,
+  saved: (id: string) => ["org", id, "saved"] as const,
+  savedIds: (id: string) => ["org", id, "saved", "ids"] as const,
+  audit: (id: string, action: string) => ["org", id, "audit", action] as const,
+  watch: (id: string, wid: string) => ["org", id, "watch", wid] as const,
+  discovery: (id: string, cid: string, job: string | null) => ["org", id, "discovery", cid, job] as const,
 };
 
 const path = (org_id: string) => ({ params: { path: { org_id } } });
@@ -81,6 +87,32 @@ export function useLogout() {
 
 export function useOrg(orgId: string) {
   return useQuery({ queryKey: keys.org(orgId), queryFn: () => unwrap(api.GET("/v1/orgs/{org_id}", path(orgId))) });
+}
+
+export function useUpdateOrg(orgId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["OrgUpdate"]) => unwrap(api.PATCH("/v1/orgs/{org_id}", { ...path(orgId), body })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.me });
+      qc.invalidateQueries({ queryKey: keys.org(orgId) });
+    },
+  });
+}
+
+export function useUpdateProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["ProfileUpdate"]) => unwrap(api.PATCH("/v1/auth/me", { body })),
+    onSuccess: (me) => {
+      qc.setQueryData(keys.me, me);
+      qc.invalidateQueries({ queryKey: ["org"] });
+    },
+  });
+}
+
+export function useResendVerification() {
+  return useMutation({ mutationFn: () => unwrap(api.POST("/v1/auth/verify-email/resend")) });
 }
 
 export function useCreateOrg() {
@@ -206,12 +238,65 @@ function invalidateOrg(qc: ReturnType<typeof useQueryClient>, orgId: string) {
   return qc.invalidateQueries({ queryKey: ["org", orgId] });
 }
 
-export function useCreateCompetitor(orgId: string) {
+/** `silent`: the caller shows errors itself, so no error toast. */
+export function useCreateCompetitor(orgId: string, { silent = false } = {}) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: Schemas["CompetitorCreate"]) =>
       unwrap(api.POST("/v1/orgs/{org_id}/competitors", { ...path(orgId), body })),
     onSuccess: () => invalidateOrg(qc, orgId),
+    meta: { silent },
+  });
+}
+
+export function useArchiveCompetitor(orgId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (competitorId: string) =>
+      unwrap(api.DELETE("/v1/orgs/{org_id}/competitors/{competitor_id}", { params: { path: { org_id: orgId, competitor_id: competitorId } } })),
+    onSuccess: () => invalidateOrg(qc, orgId),
+  });
+}
+
+export function useUpdateCompetitor(orgId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ competitorId, body }: { competitorId: string; body: Schemas["CompetitorUpdate"] }) =>
+      unwrap(api.PATCH("/v1/orgs/{org_id}/competitors/{competitor_id}", { params: { path: { org_id: orgId, competitor_id: competitorId } }, body })),
+    onSuccess: () => invalidateOrg(qc, orgId),
+  });
+}
+
+/** Ask the server to suggest pages for a competitor's website. The server
+ * fetches the site (never the browser); repeating while a job is queued
+ * returns the same job. */
+export function useStartDiscovery(orgId: string) {
+  return useMutation({
+    mutationFn: (competitorId: string) =>
+      unwrap(api.POST("/v1/orgs/{org_id}/competitors/{competitor_id}/discover", {
+        params: { path: { org_id: orgId, competitor_id: competitorId } },
+      })),
+    meta: { silent: true },
+  });
+}
+
+/** Poll a discovery job every 1.5 s until it completes or fails. */
+export function useDiscovery(orgId: string, competitorId: string | null, jobId: string | null) {
+  return useQuery({
+    queryKey: keys.discovery(orgId, competitorId ?? "", jobId),
+    queryFn: () => unwrap(api.GET("/v1/orgs/{org_id}/competitors/{competitor_id}/discover", {
+      params: { path: { org_id: orgId, competitor_id: competitorId! }, query: { job_id: jobId! } },
+    })),
+    enabled: !!competitorId && !!jobId,
+    refetchInterval: (q) => (q.state.data?.status === "queued" ? 1500 : false),
+    meta: { silent: true },
+  });
+}
+
+export function useWatch(orgId: string, watchId: string) {
+  return useQuery({
+    queryKey: keys.watch(orgId, watchId),
+    queryFn: () => unwrap(api.GET("/v1/orgs/{org_id}/watches/{watch_id}", { params: { path: { org_id: orgId, watch_id: watchId } } })),
   });
 }
 
@@ -222,12 +307,14 @@ export function useWatches(orgId: string) {
   });
 }
 
-export function useCreateWatch(orgId: string) {
+/** `silent`: the caller shows errors itself, so no error toast. */
+export function useCreateWatch(orgId: string, { silent = false } = {}) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: Schemas["WatchCreate"]) =>
       unwrap(api.POST("/v1/orgs/{org_id}/watches", { ...path(orgId), body })),
     onSuccess: () => invalidateOrg(qc, orgId),
+    meta: { silent },
   });
 }
 
@@ -271,6 +358,84 @@ export function useEvent(orgId: string, eventId: string) {
   return useQuery({
     queryKey: keys.event(orgId, eventId),
     queryFn: () => unwrap(api.GET("/v1/orgs/{org_id}/events/{event_id}", { params: { path: { org_id: orgId, event_id: eventId } } })),
+  });
+}
+
+export function useEventSummary(orgId: string, days = 7) {
+  return useQuery({
+    queryKey: keys.summary(orgId, days),
+    queryFn: () => unwrap(api.GET("/v1/orgs/{org_id}/events/summary", { params: { path: { org_id: orgId }, query: { days } } })),
+  });
+}
+
+// ---------------------------------------------------------------- saved
+
+export function useSaved(orgId: string) {
+  return useQuery({ queryKey: keys.saved(orgId), queryFn: () => unwrap(api.GET("/v1/orgs/{org_id}/saved", path(orgId))) });
+}
+
+export function useSavedIds(orgId: string) {
+  return useQuery({
+    queryKey: keys.savedIds(orgId),
+    queryFn: () => unwrap(api.GET("/v1/orgs/{org_id}/saved/ids", path(orgId))),
+    select: (d) => new Set(d.ids),
+  });
+}
+
+/** Save or unsave a feed item. The ID list updates optimistically. */
+export function useToggleSaved(orgId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ eventId, save }: { eventId: string; save: boolean }) => {
+      const params = { params: { path: { org_id: orgId, event_id: eventId } } };
+      return unwrap(save ? api.PUT("/v1/orgs/{org_id}/saved/{event_id}", params) : api.DELETE("/v1/orgs/{org_id}/saved/{event_id}", params));
+    },
+    onMutate: async ({ eventId, save }) => {
+      await qc.cancelQueries({ queryKey: keys.savedIds(orgId) });
+      const before = qc.getQueryData<Schemas["SavedIds"]>(keys.savedIds(orgId));
+      if (before) {
+        const ids = before.ids.filter((x) => x !== eventId);
+        qc.setQueryData(keys.savedIds(orgId), { ids: save ? [eventId, ...ids] : ids });
+      }
+      return { before };
+    },
+    onError: (_e, _v, ctx) => { if (ctx?.before) qc.setQueryData(keys.savedIds(orgId), ctx.before); },
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.saved(orgId) }),
+  });
+}
+
+// ---------------------------------------------------------------- audit
+
+export function useAudit(orgId: string, action: string, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: keys.audit(orgId, action),
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) =>
+      unwrap(api.GET("/v1/orgs/{org_id}/audit", {
+        params: { path: { org_id: orgId }, query: { action: action || undefined, limit: 50, cursor: pageParam } },
+      })),
+    getNextPageParam: (last) => last.next_cursor,
+    enabled,
+  });
+}
+
+// -------------------------------------------------------------- analyze
+
+/** Paste-and-analyze: plans and highlights for a link, a name or pasted
+ * pricing text. Nothing is stored; errors are shown inline, not as toasts. */
+export function useAnalyze(orgId: string) {
+  return useMutation({
+    mutationFn: (input: string) => unwrap(api.POST("/v1/orgs/{org_id}/analyze", { ...path(orgId), body: { input } })),
+    meta: { silent: true },
+  });
+}
+
+// --------------------------------------------------------------- public
+
+export function useContact() {
+  return useMutation({
+    mutationFn: (body: Schemas["ContactIn"]) => unwrap(api.POST("/v1/contact", { body })),
+    meta: { silent: true },
   });
 }
 

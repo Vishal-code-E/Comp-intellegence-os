@@ -8,9 +8,12 @@ test("onboarding: workspace, competitor, approved pages and plain policy failure
   await page.getByLabel("Workspace name").fill("Pricing team");
   await page.getByRole("button", { name: "Create workspace" }).click();
 
-  await expect(page.getByRole("heading", { name: "Add a competitor" })).toBeVisible();
+  // Discovery is offered first; entering addresses is the fallback.
+  await expect(page.getByRole("heading", { name: "Find pages to monitor" })).toBeVisible();
+  await page.getByRole("button", { name: "Enter page addresses instead" }).click();
   await page.getByLabel("Competitor name").fill("Acme Analytics");
   await page.getByRole("button", { name: "Add competitor" }).click();
+  await expect(page.getByLabel("Public URL")).toBeVisible();
 
   // Coverage limitations are shown before any page is chosen.
   await expect(page.getByText("What we can monitor today")).toBeVisible();

@@ -31,7 +31,7 @@ function InviteForm({ orgId, actor }: { orgId: string; actor: Role }) {
     <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => {
       e.preventDefault();
       invite.mutate({ email: email.trim(), role }, {
-        onSuccess: () => { toast.success(`Invite sent to ${email}`, { description: "It holds a seat until accepted, revoked or expired." }); setEmail(""); },
+        onSuccess: () => { toast.success(`Invite created for ${email}`, { description: "The invitation email is queued for delivery. The invite holds a seat until accepted, revoked or expired." }); setEmail(""); },
       });
     }}>
       <div className="min-w-64 flex-1"><Field label="Email" htmlFor="invite-email">
@@ -42,7 +42,7 @@ function InviteForm({ orgId, actor }: { orgId: string; actor: Role }) {
           {roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
         </Select>
       </Field></div>
-      <Button type="submit" disabled={invite.isPending || !email.trim()}><MailPlus aria-hidden /> Send invite</Button>
+      <Button type="submit" disabled={invite.isPending || !email.trim()}><MailPlus aria-hidden /> Invite</Button>
       {error && <Alert tone="danger" title={error.title} className="basis-full">{error.detail}</Alert>}
     </form>
   );
@@ -56,8 +56,8 @@ function MemberRow({ m, actor, isSelf, readOnly }: { m: Schemas["MemberOut"]; ac
   const manageable = !readOnly && !isSelf && canManageMember(actor, m.role);
   return (
     <tr>
-      <Td><div className="font-medium">{m.display_name || m.email}{isSelf && <span className="text-muted-foreground"> (you)</span>}</div>
-        {m.display_name && <div className="text-xs text-muted-foreground">{m.email}</div>}</Td>
+      <Td><div className="font-bold">{m.display_name || m.email}{isSelf && <span className="text-steel"> (you)</span>}</div>
+        {m.display_name && <div className="text-[0.84rem] text-steel">{m.email}</div>}</Td>
       <Td>
         {manageable && actor === "owner" ? (
           <Select aria-label={`Role for ${m.email}`} className="w-32" value={m.role} disabled={update.isPending}
@@ -68,7 +68,7 @@ function MemberRow({ m, actor, isSelf, readOnly }: { m: Schemas["MemberOut"]; ac
       </Td>
       <Td>
         <Badge tone={m.status === "active" ? "success" : "warning"}>{m.status === "active" ? "Active" : "Suspended"}</Badge>
-        {m.status_reason && <p className="mt-1 text-xs text-muted-foreground">{m.status_reason.startsWith("downgrade:") ? "Suspended by a plan downgrade" : m.status_reason}</p>}
+        {m.status_reason && <p className="mt-1 text-[0.8rem] text-steel">{m.status_reason.startsWith("downgrade:") ? "Suspended by a plan downgrade" : m.status_reason}</p>}
       </Td>
       <Td>{fmtDate(m.joined_at)}</Td>
       <Td>
@@ -89,7 +89,7 @@ function MemberRow({ m, actor, isSelf, readOnly }: { m: Schemas["MemberOut"]; ac
             <div className="flex justify-end gap-2">
               <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
               <Button variant="destructive" onClick={() => remove.mutate(m.user_id, {
-                onSuccess: () => { setConfirm(false); if (isSelf) window.location.assign("/"); },
+                onSuccess: () => { setConfirm(false); if (isSelf) window.location.assign("/app"); },
               })}>{isSelf ? "Leave" : "Remove"}</Button>
             </div>
           </DialogContent>
@@ -111,17 +111,17 @@ export default function TeamPage() {
 
   return (
     <>
-      <PageHeader title="Team"
+      <PageHeader title="Team & invites"
         description={seats ? `${seats.used} of ${seats.limit ?? 0} seats used (${seats.members} members, ${seats.pending_invites} pending invites). Owners count as a seat.` : "Members, roles and invites."} />
-      <div className="grid gap-6">
+      <div className="grid gap-[22px]">
         <Card>
           <CardHeader><CardTitle>Invite people</CardTitle>
             <CardDescription>A pending invite reserves a seat until it&apos;s accepted, revoked or expires.</CardDescription></CardHeader>
           <CardContent>
             <RoleGate role={role} action="manageTeam" readOnly={readOnly}
-              fallback={<p className="text-sm text-muted-foreground">Inviting requires the {requiredRoles("manageTeam")} role.</p>}>
+              fallback={<p className="text-steel">Inviting requires the {requiredRoles("manageTeam")} role.</p>}>
               {seats && seats.limit !== null && seats.used >= seats.limit && (
-                <Alert tone="warning" title="All seats are in use" className="mb-3">Revoke an invite, remove a member, or add a seat under Usage &amp; billing.</Alert>
+                <Alert tone="warning" title="All seats are in use" className="mb-3">Revoke an invite, remove a member, or add a seat under Billing.</Alert>
               )}
               <InviteForm orgId={orgId} actor={role} />
             </RoleGate>
@@ -129,7 +129,7 @@ export default function TeamPage() {
         </Card>
 
         <section aria-labelledby="members-title" className="grid gap-2">
-          <h2 id="members-title" className="text-lg font-semibold">Members</h2>
+          <h2 id="members-title" className="text-[1.25rem] font-bold tracking-[-0.045em]">Members</h2>
           <QueryState query={members} loadingLabel="Loading members">
             {(list) => (
               <Table caption="Members">
@@ -142,7 +142,7 @@ export default function TeamPage() {
 
         {manage && (
           <section aria-labelledby="invites-title" className="grid gap-2">
-            <h2 id="invites-title" className="text-lg font-semibold">Pending invites</h2>
+            <h2 id="invites-title" className="text-[1.25rem] font-bold tracking-[-0.045em]">Pending invites</h2>
             <QueryState query={invites} loadingLabel="Loading invites" isEmpty={(d) => !d.some((i) => i.status === "pending")}
               empty={<EmptyBlock title="No pending invites" />}>
               {(list) => (

@@ -62,7 +62,7 @@ export function AddPagesForm({ orgId, competitorId, minInterval, onAdded }: {
         return (
           <fieldset key={row.key} className="grid gap-3 rounded-lg border p-4">
             <legend className="px-1 text-sm font-medium">Page {n}</legend>
-            <div className="grid gap-3 md:grid-cols-[1fr_12rem_10rem]">
+            <div className="grid gap-3 tablet:grid-cols-[1fr_12rem_10rem]">
               <Field label="Public URL" htmlFor={`url-${row.key}`}>
                 <Input id={`url-${row.key}`} type="url" inputMode="url" placeholder="https://competitor.com/pricing"
                   value={row.url} disabled={outcome?.ok} aria-invalid={outcome && !outcome.ok ? true : undefined}
@@ -82,14 +82,14 @@ export function AddPagesForm({ orgId, competitorId, minInterval, onAdded }: {
             </div>
             {outcome?.ok && (
               <p role="status" className="flex flex-wrap items-center gap-2 text-sm">
-                <CircleCheck className="size-4 text-emerald-700 dark:text-emerald-400" aria-hidden /> Added
-                <StatusBadge status={outcome.watch.status} /> <span className="text-muted-foreground">{outcome.watch.url}</span>
+                <CircleCheck className="size-4 text-emerald-700" aria-hidden /> Added
+                <StatusBadge status={outcome.watch.status} /> <span className="text-steel">{outcome.watch.url}</span>
               </p>
             )}
             {outcome && !outcome.ok && (
               <div role="alert" className="flex gap-2 text-sm">
-                <XCircle className="mt-0.5 size-4 shrink-0 text-red-700 dark:text-red-400" aria-hidden />
-                <div><p className="font-medium">{outcome.title}</p>{outcome.detail && <p className="text-muted-foreground">{outcome.detail}</p>}</div>
+                <XCircle className="mt-0.5 size-4 shrink-0 text-red-700" aria-hidden />
+                <div><p className="font-medium">{outcome.title}</p>{outcome.detail && <p className="text-steel">{outcome.detail}</p>}</div>
               </div>
             )}
             {rows.length > 1 && !outcome?.ok && (
@@ -109,7 +109,7 @@ export function AddPagesForm({ orgId, competitorId, minInterval, onAdded }: {
           {busy ? "Checking pages…" : "Check and add pages"}
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-xs text-steel">
         Each address is checked for safety and against the site&apos;s robots.txt before it is added.
       </p>
     </form>

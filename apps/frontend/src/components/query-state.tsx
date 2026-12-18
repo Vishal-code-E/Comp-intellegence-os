@@ -12,7 +12,7 @@ export function LoadingBlock({ label = "Loading", rows = 3 }: { label?: string; 
   return (
     <div role="status" aria-live="polite" className="grid gap-2">
       <span className="sr-only">{label}…</span>
-      {Array.from({ length: rows }, (_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+      {Array.from({ length: rows }, (_, i) => <Skeleton key={i} className="h-12 w-full" />)}
     </div>
   );
 }
@@ -23,7 +23,7 @@ export function ErrorBlock({ error, onRetry }: { error: unknown; onRetry?: () =>
   return (
     <Alert tone="danger" title={title}>
       {detail && <p>{detail}</p>}
-      {rid && <p className="mt-1 font-mono text-xs">Request ID: {rid}</p>}
+      {rid && <p className="mt-1 font-mono text-[0.78rem]">Request ID: {rid}</p>}
       {onRetry && (
         <Button variant="outline" size="sm" className="mt-2" onClick={onRetry}>
           <RotateCw aria-hidden /> Try again
@@ -35,9 +35,9 @@ export function ErrorBlock({ error, onRetry }: { error: unknown; onRetry?: () =>
 
 export function EmptyBlock({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="grid place-items-center gap-2 rounded-lg border border-dashed p-10 text-center">
-      <p className="font-medium">{title}</p>
-      {children && <div className="text-sm text-muted-foreground">{children}</div>}
+    <div className="grid place-items-center gap-2 rounded-2xl border border-line bg-white px-6 py-10 text-center">
+      <p className="text-[1.05rem] font-bold tracking-[-0.03em]">{title}</p>
+      {children && <div className="max-w-[46ch] text-[0.93rem] text-steel">{children}</div>}
     </div>
   );
 }

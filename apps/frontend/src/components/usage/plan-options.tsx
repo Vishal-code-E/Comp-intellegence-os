@@ -44,7 +44,7 @@ export function PlanOptions({ orgId, current, role, readOnly, billing }: {
     <QueryState query={plans} loadingLabel="Loading plans">
       {(catalog) => (
         <div className="grid gap-4">
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 tablet:grid-cols-2 wide:grid-cols-4">
             {catalog.plans.map((plan) => {
               const isCurrent = plan.code === current.code;
               return (
@@ -53,9 +53,9 @@ export function PlanOptions({ orgId, current, role, readOnly, billing }: {
                     <h3 className="font-semibold">{plan.name}</h3>
                     {isCurrent && <Badge tone="info">Current</Badge>}
                   </div>
-                  <p className="text-2xl font-semibold">{fmtMoneyMinor(plan.price_minor, plan.currency)}<span className="text-sm font-normal text-muted-foreground"> / month</span></p>
+                  <p className="text-2xl font-semibold">{fmtMoneyMinor(plan.price_minor, plan.currency)}<span className="text-sm font-normal text-steel"> / month</span></p>
                   <ul className="grid gap-1 text-sm">
-                    <li>{plan.seats} seats · {plan.competitors} competitors</li>
+                    <li>{plan.seats} seat{plan.seats === 1 ? "" : "s"} · {plan.competitors} competitors</li>
                     <li>{plan.active_pages} active pages · {plan.checks_per_cycle.toLocaleString()} checks</li>
                     <li>Fastest: {fmtInterval(plan.min_interval_seconds).toLowerCase()}</li>
                     <li>{Math.round(plan.history_days / 30)} months history</li>
@@ -74,10 +74,10 @@ export function PlanOptions({ orgId, current, role, readOnly, billing }: {
           </div>
           <div className="grid gap-2">
             <h3 className="font-medium">Add-ons</h3>
-            <ul className="grid gap-2 md:grid-cols-3">
+            <ul className="grid gap-2 tablet:grid-cols-3">
               {catalog.addons.map((a) => (
                 <li key={a.code}><Card className="flex items-center justify-between gap-3 p-3 text-sm">
-                  <span>{a.name}<span className="block text-xs text-muted-foreground">+{a.units} {a.metric.replace(/_/g, " ")} · {fmtMoneyMinor(a.price_minor, a.currency)} / month</span></span>
+                  <span>{a.name}<span className="block text-[0.8rem] text-steel">+{a.units.toLocaleString()} {a.units === 1 ? a.metric.replace(/_/g, " ").replace(/s$/, "") : a.metric.replace(/_/g, " ")} · {fmtMoneyMinor(a.price_minor, a.currency)} / month</span></span>
                   <GatedButton role={role} action="manageBilling" readOnly={readOnly} size="sm" variant="outline"
                     disabled={!billing.checkout_available || buy.isPending} disabledReason={billing.checkout_available ? null : NOT_CONFIGURED}
                     aria-label={`Add ${a.name}`}
@@ -87,7 +87,7 @@ export function PlanOptions({ orgId, current, role, readOnly, billing }: {
                 </Card></li>
               ))}
             </ul>
-            <p className="text-xs text-muted-foreground">{note} Page slots add pages only; they don&apos;t include extra checks.</p>
+            <p className="text-xs text-steel">{note} Page slots add pages only; they don&apos;t include extra checks.</p>
           </div>
 
           <Dialog open={open} onOpenChange={setOpen}>
@@ -127,7 +127,7 @@ export function PlanOptions({ orgId, current, role, readOnly, billing }: {
                       </GatedButton>
                     )}
                   </div>
-                  {p.kind === "upgrade" && <p className="text-xs text-muted-foreground">{note} The new limits apply as soon as the payment is confirmed.</p>}
+                  {p.kind === "upgrade" && <p className="text-xs text-steel">{note} The new limits apply as soon as the payment is confirmed.</p>}
                 </div>
               )}
             </DialogContent>

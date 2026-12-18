@@ -1,0 +1,169 @@
+/*
+ * Signalmark component styles that utilities cannot express cleanly:
+ * layered hero artwork, glass preview frame, marker glow and print rules.
+ * Values and breakpoints are carried over from the prototype's style.css;
+ * everything else lives in Tailwind utilities inside the components.
+ */
+
+@layer components {
+  /* Hero scene: alpine artwork + navy wash + fade to white. */
+  .sm-scene {
+    position: relative;
+    isolation: isolate;
+    background: var(--navy);
+    color: #fff;
+    padding-bottom: 226px;
+  }
+  .sm-scene::before,
+  .sm-scene::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+  .sm-scene::before {
+    background: url(/brand/alps.webp) center / 100% 100% no-repeat;
+  }
+  .sm-scene::after {
+    background:
+      linear-gradient(#04112616 5%, #05193321 38%, #05193300 68%, #fff0 79%, #fff),
+      radial-gradient(ellipse 36% 36% at 50% 47%, #0a224665, transparent);
+  }
+
+  .sm-hero-title {
+    font-size: clamp(4rem, 6.25vw, 6.45rem);
+    font-weight: 400;
+    letter-spacing: -0.066em;
+    line-height: 1.02;
+    -webkit-text-stroke: 0.013em;
+  }
+  .sm-hero-title em {
+    font-size: 0.97em;
+    color: var(--glacier);
+    -webkit-text-stroke: 0;
+    line-height: 1.1;
+  }
+  .sm-hero-lede {
+    color: #f6fbff;
+    font-size: clamp(1.05rem, 1.36vw, 1.3rem);
+    line-height: 1.48;
+    letter-spacing: -0.015em;
+    text-shadow: 0 2px 8px #0f2d4b66;
+  }
+
+  /* Floating markers over the artwork (decorative). */
+  .sm-flag {
+    position: absolute;
+    top: 41%;
+    display: grid;
+    justify-items: center;
+    font-size: 0.82rem;
+    letter-spacing: 0.005em;
+    color: #fff;
+    pointer-events: none;
+  }
+  .sm-flag-left { left: 10%; }
+  .sm-flag-right { right: 10%; top: 44%; }
+  .sm-flag > span {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 12px;
+    background: #1432519e;
+    border: 1px solid #ffffff55;
+    border-radius: 9px;
+    backdrop-filter: blur(11px);
+    box-shadow: 0 3px 20px #0e294323;
+  }
+  .sm-flag svg { width: 15px; height: 15px; color: #d4e9ff; }
+  .sm-flag > b {
+    position: relative;
+    width: 1px;
+    height: 45px;
+    background: #e2f3ff99;
+  }
+  .sm-flag > b::after {
+    content: "";
+    position: absolute;
+    bottom: -2px;
+    left: -3.5px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 0 5px #c4e8ff55, 0 0 0 10px #c4e8ff26, 0 0 20px 3px #65d7ff;
+  }
+
+  /* Glass frame around the embedded workspace preview. */
+  .sm-frame {
+    position: relative;
+    width: min(1120px, 86%);
+    margin: -164px auto 0;
+    padding: 8px;
+    background: #ffffff47;
+    border: 1px solid #ffffff95;
+    backdrop-filter: blur(10px);
+    border-radius: 25px;
+    box-shadow: 0 22px 80px #17396819, 0 2px 12px #082e5012;
+  }
+
+  .sm-glass {
+    border: 1px solid #ffffff70;
+    background: #17385d69;
+    backdrop-filter: blur(12px);
+    color: #fff;
+  }
+  .sm-glass:hover { background: #ffffff3a; }
+
+  /* Native select with the prototype's chevron, used outside the workspace toolbar. */
+  .sm-select {
+    appearance: none;
+    background:
+      linear-gradient(45deg, transparent 50%, #374765 50%) calc(100% - 19px) center / 6px 6px no-repeat,
+      linear-gradient(135deg, #374765 50%, transparent 50%) calc(100% - 13px) center / 6px 6px no-repeat,
+      #fff;
+  }
+
+  /* Thin progress meter with the brand accent. */
+  .sm-progress { width: 100%; accent-color: var(--blue); }
+
+  @media (max-width: 1130px) {
+    .sm-frame { width: 94%; }
+    .sm-flag-left { left: 6%; }
+    .sm-flag-right { right: 6%; }
+  }
+  @media (max-width: 980px) {
+    .sm-scene::before { background-size: 115% 100%; }
+    .sm-scene::after { background: linear-gradient(#04112b11, #09274744 50%, transparent 74%, #fff); }
+    .sm-flag { display: none; }
+    .sm-hero-title { font-size: clamp(3.2rem, 7.5vw, 4.6rem); }
+  }
+  @media (max-width: 720px) {
+    .sm-scene { padding-bottom: 224px; }
+    .sm-scene::before {
+      background-size: 122% 79%;
+      background-position: center bottom;
+      mask-image: linear-gradient(transparent 21%, #000 38%);
+    }
+    .sm-scene::after { background: linear-gradient(transparent 22%, #08192e5e 50%, transparent 81%, #fff); }
+    .sm-hero-title { font-size: clamp(2rem, 9.75vw, 4rem); line-height: 1.06; }
+    .sm-hero-title em { line-height: 1.22; }
+    .sm-hero-lede { font-size: 1rem; max-width: 355px; text-wrap: balance; }
+    .sm-hero-lede br { display: none; }
+    .sm-frame { padding: 4px; margin-top: -140px; border-radius: 20px; }
+  }
+}
+
+@layer components {
+  /* Setup screens: the alpine art, washed out behind the panels. */
+  .sm-setup-bg {
+    background: linear-gradient(180deg, #f6f8fcf5 0%, #f6f8fcea 55%, #f6f8fcd0 100%), url(/brand/alps.webp) center bottom / cover no-repeat;
+    background-attachment: fixed;
+  }
+}
+
+@media print {
+  .sm-no-print, [data-sonner-toaster] { display: none !important; }
+  .sm-print-plain { display: block !important; padding: 0 !important; border: none !important; background: #fff !important; overflow: visible !important; min-height: 0 !important; }
+  .sm-print-avoid { break-inside: avoid; }
+}
