@@ -44,6 +44,17 @@ founder/engineering decision.
 - Rate card `2026-12-draft` values are placeholders, not provider quotes.
 - An org without a `checks_per_cycle` entitlement cannot schedule checks.
 
+## One-box analysis
+- `/v1/analyze` and `/v1/analyze/track` use the shared admin token like the
+  other prototype routes; the Next.js server adds it, so it never reaches the
+  browser. **OPEN:** before opening the box to the public it needs real auth
+  or per-IP rate limits, since each request can make up to 4 outbound fetches.
+- **OPEN, name lookup:** a typed name is resolved by guessing
+  `<name>.com/.io/.ai/.co/pricing`. It misses brands whose domain differs from
+  their name. A search API would fix that but adds a paid dependency.
+- Pasted text and HTML are analyzed but cannot be tracked (no URL to
+  re-check); the UI asks for the link instead.
+
 ## Not built yet (deferred by plan)
 - DEV-01 auth, RBAC and tenant API routes; research routes use a shared
   admin token instead.

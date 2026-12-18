@@ -15,7 +15,8 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from comi_contracts.api import (
-    CheckOut, CostRow, EventOut, FieldOut, ObservationOut, SourceCreate, SourceOut,
+    AnalysisOut, AnalyzeIn, CheckOut, CostRow, EventOut, FieldOut, ObservationOut, SourceCreate, SourceOut,
+    TrackIn, TrackOut,
 )
 from comi_core.db import session_factory
 from comi_core.models import ChangeEvent, ExtractedField, FetchRun, Observation, PublicSource
@@ -98,6 +99,14 @@ def _source_or_404(session: Session, source_id: uuid.UUID) -> PublicSource:
           dependencies=admin)
 def manual_check(source_id: uuid.UUID, session: Session = Depends(get_session)):
     _source_or_404(session, source_id)
+    check = _start_check(session, source_id)
+    if isinstance(check, CheckOut):
+        return check
+    return JSONResponse(status_code=202, content=check)
+
+
+def _start_check(session: Session, source_id: uuid.UUID) -> CheckOut | dict[str, str]:
+    """Runs a check inline (dev/tests) or queues it; returns the result or the job ids."""
     slot = f"manual:{uuid.uuid4().hex}"
     settings = get_settings()
     if settings.inline_checks:
@@ -115,7 +124,49 @@ def manual_check(source_id: uuid.UUID, session: Session = Depends(get_session)):
     from comi_worker.celery_app import fetch_source
 
     job = fetch_source.delay(str(source_id), slot, [], [])
-    return JSONResponse(status_code=202, content={"job_id": job.id, "slot_key": slot})
+    return {"job_id": job.id, "slot_key": slot}
+
+
+# ------------------------------------------------------ one-box analysis
+# Paste a link, a name or the pricing text; get plans back; optionally track.
+# Guarded by the admin token like the other prototype routes; the web app
+# calls them server-side so the token never reaches the browser.
+
+
+@app.post("/v1/analyze", response_model=AnalysisOut, dependencies=admin)
+def analyze_input(body: AnalyzeIn):
+    from comi_worker.analyze import analyze
+
+    fetcher, robots = _collectors()
+    try:
+        return analyze(body.input, fetcher, robots).to_dict()
+    finally:
+        fetcher.close()
+
+
+@app.post("/v1/analyze/track", response_model=TrackOut, status_code=201, dependencies=admin)
+def track(body: TrackIn, session: Session = Depends(get_session)):
+    from comi_worker.pipeline import register_source
+
+    fetcher, robots = _collectors()
+    try:
+        source = register_source(session, body.url, robots)
+        session.commit()
+    except UnsafeURLError as exc:
+        return JSONResponse(status_code=422, content={"code": exc.reason, "message": str(exc)})
+    finally:
+        fetcher.close()
+    if source.policy_status != "approved":
+        return TrackOut(source=SourceOut.model_validate(source), tracking=False,
+                        message="This site does not allow automated checks, so it can't be tracked.")
+    if source.baseline_observation_id is not None:
+        return TrackOut(source=SourceOut.model_validate(source), tracking=True,
+                        message="Already tracking this page. You'll be told when pricing changes.")
+    check = _start_check(session, source.id)
+    session.refresh(source)
+    return TrackOut(source=SourceOut.model_validate(source), tracking=True,
+                    message="Tracking started. We saved today's pricing as the baseline and will flag changes.",
+                    check=check if isinstance(check, CheckOut) else None)
 
 
 @app.get("/v1/research/sources/{source_id}/observations", response_model=list[ObservationOut],

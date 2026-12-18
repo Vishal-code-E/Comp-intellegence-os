@@ -1,0 +1,16 @@
+{
+  "properties": {
+    "input": {
+      "description": "A pricing page URL or domain, a competitor name, or pasted page HTML/text.",
+      "maxLength": 200000,
+      "minLength": 1,
+      "title": "Input",
+      "type": "string"
+    }
+  },
+  "required": [
+    "input"
+  ],
+  "title": "AnalyzeIn",
+  "type": "object"
+}

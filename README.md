@@ -21,6 +21,22 @@ docs/decisions.md      decisions taken and open questions
 scripts/benchmark/     trial runner, summary, extraction accuracy
 ```
 
+## Paste and analyze (main screen)
+
+The web app opens on one box. The user pastes a pricing page link, types a
+competitor's name, or pastes the pricing text (or page HTML). `POST /v1/analyze`
+returns the plans plus plain-language highlights (free plan, cheapest paid
+plan, per-user pricing, sales-led tier, trial). From the result, "Track price
+changes" calls `POST /v1/analyze/track`, which registers the page as a source
+and saves the first observation as the baseline. Names are resolved by trying
+`<name>.com/.io/.ai/.co/pricing`; links to a bare domain try `/pricing`,
+`/plans`, then `/`. All fetching goes through the same SSRF, robots and
+bounded-fetch rules as monitoring.
+
+Run it: start the API and fixtures as below, then in `apps/web` run
+`COMI_ADMIN_TOKEN=<token> npm run dev` and open http://localhost:3000.
+Try `http://127.0.0.1:8900/acme/pricing` with `COMI_ALLOW_PRIVATE_HOSTS=127.0.0.1`.
+
 ## What works
 
 | Spec item | Where |

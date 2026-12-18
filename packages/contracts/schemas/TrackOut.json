@@ -1,0 +1,226 @@
+{
+  "$defs": {
+    "CheckOut": {
+      "properties": {
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "duplicate": {
+          "title": "Duplicate",
+          "type": "boolean"
+        },
+        "observation_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Observation Id"
+        },
+        "baseline_set": {
+          "title": "Baseline Set",
+          "type": "boolean"
+        },
+        "events_created": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Events Created",
+          "type": "array"
+        },
+        "events_confirmed": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Events Confirmed",
+          "type": "array"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Note"
+        }
+      },
+      "required": [
+        "run_id",
+        "status",
+        "duplicate",
+        "observation_id",
+        "baseline_set",
+        "events_created",
+        "events_confirmed",
+        "note"
+      ],
+      "title": "CheckOut",
+      "type": "object"
+    },
+    "SourceOut": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "canonical_url": {
+          "title": "Canonical Url",
+          "type": "string"
+        },
+        "host": {
+          "title": "Host",
+          "type": "string"
+        },
+        "locale": {
+          "title": "Locale",
+          "type": "string"
+        },
+        "region": {
+          "title": "Region",
+          "type": "string"
+        },
+        "render_profile": {
+          "title": "Render Profile",
+          "type": "string"
+        },
+        "policy_status": {
+          "enum": [
+            "pending",
+            "approved",
+            "disallowed",
+            "blocked",
+            "unsupported"
+          ],
+          "title": "Policy Status",
+          "type": "string"
+        },
+        "policy_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Policy Reason"
+        },
+        "health_status": {
+          "enum": [
+            "unknown",
+            "healthy",
+            "degraded",
+            "failing",
+            "stopped"
+          ],
+          "title": "Health Status",
+          "type": "string"
+        },
+        "consecutive_failures": {
+          "title": "Consecutive Failures",
+          "type": "integer"
+        },
+        "last_success_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Success At"
+        },
+        "baseline_observation_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Baseline Observation Id"
+        },
+        "latest_observation_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Latest Observation Id"
+        }
+      },
+      "required": [
+        "id",
+        "canonical_url",
+        "host",
+        "locale",
+        "region",
+        "render_profile",
+        "policy_status",
+        "policy_reason",
+        "health_status",
+        "consecutive_failures",
+        "last_success_at",
+        "baseline_observation_id",
+        "latest_observation_id"
+      ],
+      "title": "SourceOut",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "source": {
+      "$ref": "#/$defs/SourceOut"
+    },
+    "tracking": {
+      "title": "Tracking",
+      "type": "boolean"
+    },
+    "message": {
+      "title": "Message",
+      "type": "string"
+    },
+    "check": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CheckOut"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "source",
+    "tracking",
+    "message"
+  ],
+  "title": "TrackOut",
+  "type": "object"
+}
