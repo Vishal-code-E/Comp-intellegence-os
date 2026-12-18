@@ -10,3 +10,4 @@ node_modules/
 .next/
 evidence/
 benchmark-out/
+next-env.d.ts

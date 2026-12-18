@@ -102,3 +102,46 @@ class ErrorOut(BaseModel):
     code: str
     message: str
     request_id: str | None = None
+
+
+# ------------------------------------------------- one-box analysis
+
+
+class AnalyzeIn(BaseModel):
+    input: str = Field(min_length=1, max_length=200_000,
+                       description="A pricing page URL or domain, a competitor name, or pasted page HTML/text.")
+
+
+class PlanOut(BaseModel):
+    name: str
+    price: str
+    amount_minor: int | None
+    currency: str | None
+    billing_period: str
+    pricing_unit: str
+    kind: Literal["amount", "free", "contact_sales"]
+    trial_days: int | None
+    confidence: float
+
+
+class AnalysisOut(BaseModel):
+    input_kind: Literal["url", "name", "html", "text", "invalid"]
+    status: Literal["complete", "partial", "empty", "blocked", "not_found", "invalid"]
+    message: str
+    source_url: str | None
+    can_track: bool
+    plans: list[PlanOut]
+    highlights: list[str]
+    warnings: list[str]
+    tried_urls: list[str]
+
+
+class TrackIn(BaseModel):
+    url: str = Field(max_length=2048)
+
+
+class TrackOut(BaseModel):
+    source: SourceOut
+    tracking: bool
+    message: str
+    check: CheckOut | None = None

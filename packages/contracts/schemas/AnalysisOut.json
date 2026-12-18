@@ -1,0 +1,168 @@
+{
+  "$defs": {
+    "PlanOut": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "price": {
+          "title": "Price",
+          "type": "string"
+        },
+        "amount_minor": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Amount Minor"
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Currency"
+        },
+        "billing_period": {
+          "title": "Billing Period",
+          "type": "string"
+        },
+        "pricing_unit": {
+          "title": "Pricing Unit",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "amount",
+            "free",
+            "contact_sales"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "trial_days": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Trial Days"
+        },
+        "confidence": {
+          "title": "Confidence",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "price",
+        "amount_minor",
+        "currency",
+        "billing_period",
+        "pricing_unit",
+        "kind",
+        "trial_days",
+        "confidence"
+      ],
+      "title": "PlanOut",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "input_kind": {
+      "enum": [
+        "url",
+        "name",
+        "html",
+        "text",
+        "invalid"
+      ],
+      "title": "Input Kind",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "complete",
+        "partial",
+        "empty",
+        "blocked",
+        "not_found",
+        "invalid"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "message": {
+      "title": "Message",
+      "type": "string"
+    },
+    "source_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Source Url"
+    },
+    "can_track": {
+      "title": "Can Track",
+      "type": "boolean"
+    },
+    "plans": {
+      "items": {
+        "$ref": "#/$defs/PlanOut"
+      },
+      "title": "Plans",
+      "type": "array"
+    },
+    "highlights": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Highlights",
+      "type": "array"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "tried_urls": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Tried Urls",
+      "type": "array"
+    }
+  },
+  "required": [
+    "input_kind",
+    "status",
+    "message",
+    "source_url",
+    "can_track",
+    "plans",
+    "highlights",
+    "warnings",
+    "tried_urls"
+  ],
+  "title": "AnalysisOut",
+  "type": "object"
+}
