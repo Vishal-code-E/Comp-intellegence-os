@@ -1,0 +1,28 @@
+{
+  "properties": {
+    "event_type": {
+      "enum": [
+        "price_increase",
+        "price_decrease",
+        "plan_added",
+        "plan_removed",
+        "packaging_change",
+        "feature_change",
+        "trial_change",
+        "release"
+      ],
+      "title": "Event Type",
+      "type": "string"
+    },
+    "count": {
+      "title": "Count",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "event_type",
+    "count"
+  ],
+  "title": "TypeCount",
+  "type": "object"
+}

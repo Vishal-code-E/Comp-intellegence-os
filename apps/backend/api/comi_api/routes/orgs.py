@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from comi_contracts.plans import MemberUpdate
+from comi_contracts.workspace import OrgUpdate
 from comi_contracts.tenant import (
     InviteAccept, InviteAccepted, InviteCreate, InviteOut, MemberOut, OrgCreate, OrgLimits, OrgOut,
     OrgUsage, PlanOut,
@@ -17,6 +18,7 @@ from comi_core.models import Invitation, Membership, User, utcnow
 from comi_worker import quota
 from comi_api import entitlements as ent
 from comi_api import tenancy
+from comi_api.errors import ApiError
 from comi_api.deps import (
     ALL_ROLES, MANAGE_TEAM, OrgContext, Principal, audit, get_principal, get_session, org_context, require,
 )
@@ -61,6 +63,21 @@ def create_org(body: OrgCreate, request: Request, principal: Principal = Depends
 
 @router.get("/orgs/{org_id}", response_model=OrgOut)
 def get_org(ctx: OrgContext = Depends(require(*ALL_ROLES)), db: Session = Depends(get_session)):
+    return org_out(db, ctx)
+
+
+@router.patch("/orgs/{org_id}", response_model=OrgOut)
+def update_org(body: OrgUpdate, request: Request, ctx: OrgContext = Depends(require(*MANAGE_TEAM)),
+               db: Session = Depends(get_session)):
+    """Rename the workspace (Owner and Admin)."""
+    name = body.name.strip()
+    if not name:
+        raise ApiError(422, "validation_error", "name must not be blank", [{"loc": ["body", "name"]}])
+    old = ctx.org.name
+    ctx.org.name = name
+    audit(db, request, "org.renamed", actor_user_id=ctx.user_id, org_id=ctx.org_id, target=ctx.org_id,
+          details={"name": name, "previous": old})
+    db.commit()
     return org_out(db, ctx)
 
 

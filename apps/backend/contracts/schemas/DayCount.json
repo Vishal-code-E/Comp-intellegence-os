@@ -1,0 +1,19 @@
+{
+  "properties": {
+    "date": {
+      "format": "date",
+      "title": "Date",
+      "type": "string"
+    },
+    "count": {
+      "title": "Count",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "date",
+    "count"
+  ],
+  "title": "DayCount",
+  "type": "object"
+}

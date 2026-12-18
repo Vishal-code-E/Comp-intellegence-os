@@ -8,13 +8,13 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from comi_contracts import admin, api, discovery, plans, tenant
+from comi_contracts import admin, analyze, api, discovery, plans, tenant, workspace
 
 OUT = Path(__file__).resolve().parents[1] / "contracts" / "schemas"
 
 
 def models():
-    for module in (api, tenant, plans, admin, discovery):
+    for module in (api, tenant, plans, admin, discovery, workspace, analyze):
         for name, obj in vars(module).items():
             if inspect.isclass(obj) and issubclass(obj, BaseModel) and obj.__module__ == module.__name__:
                 yield name, obj

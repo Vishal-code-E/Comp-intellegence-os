@@ -1,0 +1,19 @@
+{
+  "properties": {
+    "display_name": {
+      "anyOf": [
+        {
+          "maxLength": 200,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Display Name"
+    }
+  },
+  "title": "ProfileUpdate",
+  "type": "object"
+}

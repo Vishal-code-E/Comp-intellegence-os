@@ -1,0 +1,15 @@
+{
+  "properties": {
+    "input": {
+      "maxLength": 200000,
+      "minLength": 1,
+      "title": "Input",
+      "type": "string"
+    }
+  },
+  "required": [
+    "input"
+  ],
+  "title": "AnalyzeIn",
+  "type": "object"
+}

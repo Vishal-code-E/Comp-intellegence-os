@@ -7,17 +7,18 @@ from __future__ import annotations
 import base64
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, time, timedelta
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import Select, select, tuple_
+from sqlalchemy import Date, Select, cast, func, select, tuple_
 from sqlalchemy.orm import Session
 
 from comi_contracts.tenant import (
     ChangeType, EventPage, EvidenceField, EvidenceSide, FeedEvent, FeedEventDetail,
 )
+from comi_contracts.workspace import CompetitorCount, DayCount, EventSummary, TypeCount
 from comi_core.models import (
-    ChangeEvent, Competitor, Delivery, ExtractedField, Observation, PublicSource, Watch,
+    ChangeEvent, Competitor, Delivery, ExtractedField, Observation, PublicSource, Watch, utcnow,
 )
 from comi_api.deps import ALL_ROLES, OrgContext, get_session, require
 from comi_api.errors import ApiError, not_found
@@ -92,6 +93,55 @@ def list_events(
     items = [FeedEvent(**_feed(*r)) for r in rows[:limit]]
     next_cursor = _encode_cursor(rows[limit - 1][1].confirmed_at, rows[limit - 1][0].id) if len(rows) > limit else None
     return EventPage(items=items, next_cursor=next_cursor)
+
+
+def _count_window(org_id: uuid.UUID, since: datetime, until: datetime):
+    """One row per delivered, confirmed event in [since, until)."""
+    return (
+        select(ChangeEvent.event_type.label("event_type"), Competitor.id.label("competitor_id"),
+               Competitor.name.label("competitor_name"), ChangeEvent.confirmed_at.label("confirmed_at"))
+        .select_from(Delivery)
+        .join(ChangeEvent, ChangeEvent.id == Delivery.event_id)
+        .join(Watch, Watch.id == Delivery.watch_id)
+        .join(Competitor, Competitor.id == Watch.competitor_id)
+        .where(Delivery.org_id == org_id, Watch.org_id == org_id, ChangeEvent.confirmation_state == "confirmed",
+               ChangeEvent.confirmed_at >= since, ChangeEvent.confirmed_at < until)
+        .subquery()
+    )
+
+
+@router.get("/summary", response_model=EventSummary)
+def summarize_events(days: int = Query(default=7, ge=1, le=90),
+                     ctx: OrgContext = Depends(require(*ALL_ROLES)), db: Session = Depends(get_session)):
+    """Counts for the overview and weekly brief: totals by type, competitor
+    and UTC day over the last ``days`` whole days (today included), plus the
+    total of the same-length window before it."""
+    now = utcnow()
+    since = datetime.combine(now.date() - timedelta(days=days - 1), time.min, tzinfo=now.tzinfo)
+    until = datetime.combine(now.date() + timedelta(days=1), time.min, tzinfo=now.tzinfo)
+    window = _count_window(ctx.org_id, since, until)
+    total = db.scalar(select(func.count()).select_from(window)) or 0
+    previous = db.scalar(select(func.count()).select_from(
+        _count_window(ctx.org_id, since - timedelta(days=days), since))) or 0
+    by_type = db.execute(
+        select(window.c.event_type, func.count()).group_by(window.c.event_type)
+        .order_by(func.count().desc(), window.c.event_type)
+    ).all()
+    by_competitor = db.execute(
+        select(window.c.competitor_id, window.c.competitor_name, func.count())
+        .group_by(window.c.competitor_id, window.c.competitor_name)
+        .order_by(func.count().desc(), window.c.competitor_name)
+    ).all()
+    day = cast(func.timezone("UTC", window.c.confirmed_at), Date)
+    per_day = dict(db.execute(select(day, func.count()).group_by(day)).all())
+    return EventSummary(
+        since=since, until=until, days=days, total=total, previous_total=previous,
+        by_type=[TypeCount(event_type=t, count=n) for t, n in by_type],
+        by_competitor=[CompetitorCount(competitor_id=c, competitor_name=name, count=n)
+                       for c, name, n in by_competitor],
+        daily=[DayCount(date=d, count=per_day.get(d, 0))
+               for d in (since.date() + timedelta(days=i) for i in range(days))],
+    )
 
 
 def _side(db: Session, observation_id: uuid.UUID, field_key: str) -> EvidenceSide:

@@ -58,6 +58,10 @@ class Settings(BaseSettings):
     manual_check_rate_per_watch: str = "6/hour"
     # Each discovery crawls up to 28 requests and is charged to the organization.
     discovery_rate_per_org: str = "10/hour"
+    # Public contact form: messages are stored for the team (no email relay yet).
+    contact_rate_per_ip: str = "5/hour"
+    # Paste-and-analyze: link and name inputs fetch up to 12 requests each; pasted text is free.
+    analyze_rate_per_org: str = "30/hour"
     # Plan code (latest version) given to new organizations until billing exists.
     default_plan_code: str = "starter"
     trial_days: int = 30

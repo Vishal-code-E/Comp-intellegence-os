@@ -1,0 +1,76 @@
+{
+  "properties": {
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "price": {
+      "description": "Display label, e.g. '$12 per user / month', 'Free', 'Contact sales'",
+      "title": "Price",
+      "type": "string"
+    },
+    "amount_minor": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Amount Minor"
+    },
+    "currency": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Currency"
+    },
+    "billing_period": {
+      "title": "Billing Period",
+      "type": "string"
+    },
+    "pricing_unit": {
+      "title": "Pricing Unit",
+      "type": "string"
+    },
+    "kind": {
+      "description": "amount | free | contact_sales",
+      "title": "Kind",
+      "type": "string"
+    },
+    "trial_days": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Trial Days"
+    },
+    "confidence": {
+      "title": "Confidence",
+      "type": "number"
+    }
+  },
+  "required": [
+    "name",
+    "price",
+    "amount_minor",
+    "currency",
+    "billing_period",
+    "pricing_unit",
+    "kind",
+    "trial_days",
+    "confidence"
+  ],
+  "title": "AnalyzedPlan",
+  "type": "object"
+}

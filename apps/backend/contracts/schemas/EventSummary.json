@@ -1,0 +1,133 @@
+{
+  "$defs": {
+    "CompetitorCount": {
+      "properties": {
+        "competitor_id": {
+          "format": "uuid",
+          "title": "Competitor Id",
+          "type": "string"
+        },
+        "competitor_name": {
+          "title": "Competitor Name",
+          "type": "string"
+        },
+        "count": {
+          "title": "Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "competitor_id",
+        "competitor_name",
+        "count"
+      ],
+      "title": "CompetitorCount",
+      "type": "object"
+    },
+    "DayCount": {
+      "properties": {
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "count": {
+          "title": "Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "date",
+        "count"
+      ],
+      "title": "DayCount",
+      "type": "object"
+    },
+    "TypeCount": {
+      "properties": {
+        "event_type": {
+          "enum": [
+            "price_increase",
+            "price_decrease",
+            "plan_added",
+            "plan_removed",
+            "packaging_change",
+            "feature_change",
+            "trial_change",
+            "release"
+          ],
+          "title": "Event Type",
+          "type": "string"
+        },
+        "count": {
+          "title": "Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "event_type",
+        "count"
+      ],
+      "title": "TypeCount",
+      "type": "object"
+    }
+  },
+  "description": "Confirmed changes delivered to this organization's watches in a window\nof whole UTC days ending today.",
+  "properties": {
+    "since": {
+      "format": "date-time",
+      "title": "Since",
+      "type": "string"
+    },
+    "until": {
+      "format": "date-time",
+      "title": "Until",
+      "type": "string"
+    },
+    "days": {
+      "title": "Days",
+      "type": "integer"
+    },
+    "total": {
+      "title": "Total",
+      "type": "integer"
+    },
+    "previous_total": {
+      "title": "Previous Total",
+      "type": "integer"
+    },
+    "by_type": {
+      "items": {
+        "$ref": "#/$defs/TypeCount"
+      },
+      "title": "By Type",
+      "type": "array"
+    },
+    "by_competitor": {
+      "items": {
+        "$ref": "#/$defs/CompetitorCount"
+      },
+      "title": "By Competitor",
+      "type": "array"
+    },
+    "daily": {
+      "items": {
+        "$ref": "#/$defs/DayCount"
+      },
+      "title": "Daily",
+      "type": "array"
+    }
+  },
+  "required": [
+    "since",
+    "until",
+    "days",
+    "total",
+    "previous_total",
+    "by_type",
+    "by_competitor",
+    "daily"
+  ],
+  "title": "EventSummary",
+  "type": "object"
+}

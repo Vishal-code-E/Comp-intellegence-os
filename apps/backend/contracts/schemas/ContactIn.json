@@ -1,0 +1,40 @@
+{
+  "properties": {
+    "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "email": {
+      "format": "email",
+      "title": "Email",
+      "type": "string"
+    },
+    "topic": {
+      "default": "product",
+      "enum": [
+        "product",
+        "sales",
+        "billing",
+        "support",
+        "other"
+      ],
+      "title": "Topic",
+      "type": "string"
+    },
+    "message": {
+      "maxLength": 5000,
+      "minLength": 10,
+      "title": "Message",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "email",
+    "message"
+  ],
+  "title": "ContactIn",
+  "type": "object"
+}

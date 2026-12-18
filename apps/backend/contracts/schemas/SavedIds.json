@@ -1,0 +1,17 @@
+{
+  "properties": {
+    "ids": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "title": "Ids",
+      "type": "array"
+    }
+  },
+  "required": [
+    "ids"
+  ],
+  "title": "SavedIds",
+  "type": "object"
+}

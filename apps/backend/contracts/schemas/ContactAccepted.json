@@ -1,0 +1,20 @@
+{
+  "properties": {
+    "status": {
+      "const": "received",
+      "default": "received",
+      "title": "Status",
+      "type": "string"
+    },
+    "reference": {
+      "format": "uuid",
+      "title": "Reference",
+      "type": "string"
+    }
+  },
+  "required": [
+    "reference"
+  ],
+  "title": "ContactAccepted",
+  "type": "object"
+}

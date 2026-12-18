@@ -697,6 +697,21 @@ class Delivery(Base):
     )
 
 
+class SavedEvent(Base):
+    """A feed item a member saved for later. Personal: each member sees their
+    own saves, scoped to one organization."""
+
+    __tablename__ = "saved_events"
+    id: Mapped[uuid.UUID] = _pk()
+    org_id: Mapped[uuid.UUID] = _fk("organizations.id")
+    user_id: Mapped[uuid.UUID] = _fk("users.id")
+    delivery_id: Mapped[uuid.UUID] = _fk("deliveries.id")
+    created_at: Mapped[datetime] = _ts()
+    __table_args__ = (
+        UniqueConstraint("org_id", "user_id", "delivery_id", name="uq_saved_events_org_user_delivery"),
+    )
+
+
 # ------------------------------------------- quotas, usage and resources
 
 
@@ -888,6 +903,7 @@ class AuditLog(Base):
     target: Mapped[str | None] = mapped_column(Text)
     details: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = _ts()
+    __table_args__ = (Index("ix_audit_logs_org_created", "org_id", "created_at"),)
 
 
 APPEND_ONLY_TABLES = ("observations", "extracted_fields", "usage_ledger", "resource_ledger")

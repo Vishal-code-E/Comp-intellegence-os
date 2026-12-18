@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from comi_contracts.tenant import (
     IdentityOut, LoginIn, MeOut, MembershipSummary, Provider, RegisterIn, VerifyEmailIn,
 )
+from comi_contracts.workspace import ProfileUpdate
 from comi_core.models import AuthSession, Membership, Organization, User, UserIdentity, utcnow
 from comi_core.settings import get_settings
 from comi_api import accounts, ratelimit
@@ -116,6 +117,19 @@ def logout(request: Request, principal: Principal = Depends(get_principal), db: 
 @router.get("/me", response_model=MeOut)
 def me(principal: Principal = Depends(get_principal), db: Session = Depends(get_session)):
     return me_out(db, principal.user, principal.auth.csrf_token)
+
+
+@router.patch("/me", response_model=MeOut)
+def update_me(body: ProfileUpdate, request: Request, principal: Principal = Depends(get_principal),
+              db: Session = Depends(get_session)):
+    """Change the caller's display name (blank clears it)."""
+    user = db.get(User, principal.user.id)
+    assert user is not None
+    if "display_name" in body.model_fields_set:
+        user.display_name = (body.display_name or "").strip() or None
+    audit(db, request, "auth.profile_updated", actor_user_id=user.id, target=user.id)
+    db.commit()
+    return me_out(db, user, principal.auth.csrf_token)
 
 
 @router.post("/verify-email", status_code=204)

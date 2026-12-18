@@ -279,7 +279,7 @@ class StripeGateway:
         return billing.price_for(self.entries, "addon", addon.code, addon.version)
 
     def _url(self, org_id: uuid.UUID, outcome: str) -> str:
-        return f"{self.settings.app_base_url.rstrip('/')}/orgs/{org_id}/usage?billing={outcome}"
+        return f"{self.settings.app_base_url.rstrip('/')}/orgs/{org_id}/billing?billing={outcome}"
 
     # -- webhooks
     def verify_webhook(self, headers: dict[str, str], body: bytes) -> dict:
