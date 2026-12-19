@@ -43,7 +43,7 @@ export function ContactForm() {
       if (tooShort) return;
       contact.mutate({ name: form.name.trim(), email: form.email.trim(), topic: form.topic, message: form.message.trim() });
     }}>
-      <h2 id="contact-title" className="text-[1.5rem] font-bold tracking-[-0.045em]">Contact Signalmark</h2>
+      <h2 id="contact-title" className="text-[1.5rem] font-bold tracking-[-0.045em]">Contact Compeior</h2>
       <div className="grid gap-4 phone:grid-cols-2">
         <Field label="Name" htmlFor="c-name">
           <Input id="c-name" required maxLength={200} autoComplete="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />

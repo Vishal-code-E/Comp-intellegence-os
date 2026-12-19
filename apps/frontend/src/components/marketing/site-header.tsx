@@ -27,8 +27,8 @@ export function SiteHeader() {
 
   return (
     <header className="relative z-[4] mx-auto flex h-[70px] w-[min(var(--page),89%)] items-center justify-between tablet:h-[86px]">
-      <Link href="/" aria-label="Signalmark home" className="flex rounded-sm">
-        <Brand className="gap-1.5 text-[1.1rem] tracking-[-0.065em] tiny:text-[1.22rem] tablet:gap-[9px] tablet:text-[1.48rem] tablet:tracking-[-0.06em]"
+      <Link href="/" aria-label="Compeior home" className="flex rounded-sm">
+        <Brand className="gap-1.5 text-[1.1rem] tiny:text-[1.22rem] tablet:gap-[9px] tablet:text-[1.48rem]"
           markClassName="size-[29px] tablet:size-[35px]" />
       </Link>
       <nav id={navId} aria-label="Main"

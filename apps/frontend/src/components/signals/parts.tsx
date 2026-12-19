@@ -9,7 +9,7 @@ import { fmtRelative } from "@/lib/format";
 import { useToggleSaved } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
-/** Initial-letter tile. Signalmark never reproduces competitors' logos. */
+/** Initial-letter tile. Compeior never reproduces competitors' logos. */
 export function CompanyTile({ name, className }: { name: string; className?: string }) {
   return (
     <span aria-hidden="true" style={{ background: tileColor(name) }}

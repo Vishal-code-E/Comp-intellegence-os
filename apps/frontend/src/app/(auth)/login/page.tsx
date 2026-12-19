@@ -28,7 +28,7 @@ function LoginForm() {
 
   return (
     <>
-      <AuthHeading title="Welcome back">Sign in to your Signalmark workspace.</AuthHeading>
+      <AuthHeading title="Welcome back">Sign in to your Compeior workspace.</AuthHeading>
       <div className="grid gap-5">
         {params.get("expired") && <Alert tone="warning" title="Your session ended">Sign in again to continue.</Alert>}
         {params.get("verified") && <Alert tone="info" title="Email verified">You can sign in now.</Alert>}
@@ -45,7 +45,7 @@ function LoginForm() {
           <Button type="submit" size="hero" disabled={login.isPending}>{login.isPending ? "Signing in…" : "Sign in"}</Button>
         </form>
         <p className="text-center text-steel">
-          New to Signalmark? <Link className="font-bold text-cobalt hover:underline" href="/register">Create account</Link>
+          New to Compeior? <Link className="font-bold text-cobalt hover:underline" href="/register">Create account</Link>
         </p>
       </div>
     </>

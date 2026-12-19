@@ -22,14 +22,14 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       </aside>
       <div className="flex min-h-dvh flex-col bg-white px-[clamp(20px,5vw,42px)] py-7">
         <header className="flex items-center justify-between desk:justify-end">
-          <Link href="/" aria-label="Signalmark home" className="desk:hidden"><Brand className="gap-[7px] text-[1.2rem]" markClassName="size-[27px] text-cobalt" /></Link>
+          <Link href="/" aria-label="Compeior home" className="desk:hidden"><Brand className="gap-[7px] text-[1.2rem]" markClassName="size-[27px] text-cobalt" /></Link>
           <Link href="/" className="text-[0.92rem] text-steel hover:text-cobalt">Back to site</Link>
         </header>
         <main id="main" className="grid flex-1 place-items-center py-10">
           <div className="w-full max-w-[416px]">{children}</div>
         </main>
         <footer className="flex flex-wrap items-center justify-between gap-3 text-[0.86rem] text-steel">
-          <span>© {new Date().getFullYear()} Signalmark</span>
+          <span>© {new Date().getFullYear()} Compeior</span>
           <Link href="/contact" className="font-bold text-cobalt">Contact us</Link>
         </footer>
       </div>

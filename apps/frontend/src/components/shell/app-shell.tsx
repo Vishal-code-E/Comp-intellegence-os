@@ -49,7 +49,7 @@ function Sidebar({ sections, card, footer, onNavigate }: {
 }) {
   return (
     <div className="flex h-full flex-col gap-[25px] overflow-y-auto px-4 py-[27px] max-wide:px-2.5 max-wide:py-5">
-      <Link href="/app" aria-label="Signalmark home" className="px-2.5" onClick={onNavigate}>
+      <Link href="/app" aria-label="Compeior home" className="px-2.5" onClick={onNavigate}>
         <Brand className="gap-2 text-[1.3rem]" markClassName="size-[30px] text-cobalt" />
       </Link>
       {card}
@@ -143,7 +143,7 @@ export function AppShell({ me, sections, card, footer, crumbs, headerExtra, sett
                 <Menu aria-hidden className="size-6" />
               </button>
             </DialogPrimitive.Trigger>
-            <Link href="/app" aria-label="Signalmark home" className="desk:hidden">
+            <Link href="/app" aria-label="Compeior home" className="desk:hidden">
               <Brand className="gap-1.5 text-[1.19rem]" markClassName="size-[27px] text-cobalt" />
             </Link>
             <nav aria-label="Breadcrumb" className="hidden min-w-0 desk:block">

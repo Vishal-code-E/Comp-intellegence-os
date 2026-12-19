@@ -21,7 +21,7 @@ const lora = localFont({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Signalmark — Competitor intelligence for SaaS teams", template: "%s · Signalmark" },
+  title: { default: "Compeior — Competitor intelligence for SaaS teams", template: "%s · Compeior" },
   description: "Track competitor pricing, product launches and website changes, with the evidence behind every update.",
 };
 

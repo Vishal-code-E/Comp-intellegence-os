@@ -51,7 +51,7 @@ export default function BillingPage() {
 
   return (
     <>
-      <PageHeader title="Billing" description="Your plan, payment and add-ons. Payments run on Stripe; card details never reach Signalmark." />
+      <PageHeader title="Billing" description="Your plan, payment and add-ons. Payments run on Stripe; card details never reach Compeior." />
       {returned && <Alert tone={returned.tone} title={returned.title}>{returned.body}</Alert>}
       <QueryState query={sub} loadingLabel="Loading subscription">
         {(s) => (

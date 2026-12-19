@@ -8,7 +8,7 @@ and change detection; no mandatory LLM calls; no CAPTCHA or robots bypass.
 
 ```
 apps/
-  frontend/              Next.js web app: Signalmark marketing site and the signed-in application
+  frontend/              Next.js web app: Compeior marketing site and the signed-in application
   backend/               Python backend (one installable project)
     api/                 FastAPI (comi_api): auth, tenant API, plans/usage, research/admin routes
     worker/              collection, extraction, events, scheduler, plans/quota logic, Celery (comi_worker)
@@ -45,7 +45,7 @@ frontend commands (`npm`) run from `apps/frontend`.
 | MON-02 page discovery: sitemaps, robots sitemaps, RSS/Atom, navigation, common paths; ranked suggestions with reasons | `discovery.py`, `comi_api/routes/competitors.py` |
 | Browser rendering for JavaScript-only pages: isolated network-less Chromium, per-page limits, browser-seconds budget, per-render ledger | `render.py`, `render_check.py`, `browser_worker.py`, `Dockerfile.renderer` |
 | Billing (Stripe, test mode): hosted Checkout, Customer Portal, add-ons, prorated upgrades, cycle-end downgrades, verified idempotent webhooks, payment grace then paused checks | `comi_worker/billing.py`, `stripe_billing.py`, `comi_api/routes/billing.py` |
-| Signalmark web app: marketing site and contact form; signed-in app with overview, watchlist and page history, page discovery, change feed and evidence, weekly brief, saved changes, team, usage, billing, audit log, settings | `apps/frontend/src/app`, `src/components/{shell,signals,setup,watch,usage,marketing}` |
+| Compeior web app: marketing site and contact form; signed-in app with overview, watchlist and page history, page discovery, change feed and evidence, weekly brief, saved changes, team, usage, billing, audit log, settings | `apps/frontend/src/app`, `src/components/{shell,signals,setup,watch,usage,marketing}` |
 | Paste-and-analyze: one box for a pricing link, a competitor name (name.com/.io/.ai/.co checked in DNS) or pasted pricing text/HTML; plans and plain highlights back at once, then "Track price changes" through the competitor and watch API | `comi_worker/analyze.py`, `comi_api/routes/analyze.py`, web `/orgs/{id}/analyze` |
 | Workspace API for the app: event summary, saved changes, audit log, workspace rename, profile, contact | `comi_api/routes/events.py`, `workspace.py`, `orgs.py`, `auth.py`, `support.py` |
 | Operator cost console: cost by source, organization and plan (render cost separate), revenue and gross margin, retry rate, shared savings, queue health, cost alerts, audited source pause/resume | `comi_api/routes/admin.py`, `comi_worker/economics.py`, web `/admin` |
@@ -74,7 +74,7 @@ cd apps/frontend && npm install
 COMI_API_URL=http://localhost:8000 COMI_ADMIN_TOKEN=<same as backend .env> npm run dev   # http://localhost:3000
 ```
 
-`/` is the public Signalmark site (works without the API); `/contact` posts
+`/` is the public Compeior site (works without the API); `/contact` posts
 to the API. The signed-in app starts at `/app` (set
 `COMI_POST_LOGIN_REDIRECT=http://localhost:3000/app`). Frontend checks:
 `npm run typecheck`, `npm test` (Vitest), `npm run build`,

@@ -238,7 +238,7 @@ founder/engineering decision.
   audited with the actor (staff user, or the admin token) and request ID.
   Reading the console is not audited.
 
-## Signalmark web app (frontend)
+## Compeior web app (frontend)
 
 The approved design (prototype and Phase 1 screens) is built into
 `apps/frontend` as a real marketing site and a real application on the API.

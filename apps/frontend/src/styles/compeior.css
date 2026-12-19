@@ -1,5 +1,5 @@
 /*
- * Signalmark component styles that utilities cannot express cleanly:
+ * Compeior component styles that utilities cannot express cleanly:
  * layered hero artwork, glass preview frame, marker glow and print rules.
  * Values and breakpoints are carried over from the prototype's style.css;
  * everything else lives in Tailwind utilities inside the components.

@@ -11,7 +11,7 @@ test("signed-out screens are accessible", async ({ page }) => {
   }
 });
 
-// Light only: the Signalmark design defines no dark theme. Emulating an OS
+// Light only: the Compeior design defines no dark theme. Emulating an OS
 // dark preference must not change the app.
 for (const scheme of ["light", "dark"] as const) {
   test(`workspace screens are accessible (${scheme})`, async ({ page }) => {

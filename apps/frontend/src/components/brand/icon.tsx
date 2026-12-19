@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/** Stroke icons drawn for the Signalmark prototype (24×24 grid). */
+/** Stroke icons drawn for the Compeior prototype (24×24 grid). */
 const PATHS = {
   mark: "M1 19 10 3h5L6 19Zm7 0 9-16h4l-9 16Zm6 0 5-9 5 9Z",
   down: "m6 9 6 6 6-6",
@@ -52,9 +52,10 @@ export function Icon({ name, className }: { name: IconName; className?: string }
 
 export function Brand({ className, markClassName }: { className?: string; markClassName?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-[9px] text-[1.48rem] font-bold tracking-[-0.06em]", className)}>
+    <span className={cn("inline-flex items-center gap-[9px] text-[1.48rem] font-bold tracking-[0.01em]", className)}>
       <Icon name="mark" className={cn("size-[35px]", markClassName)} />
-      Signalmark
+      {/* Wordmark in capitals; the text stays "Compeior" so screen readers say the word. */}
+      <span className="uppercase">Compeior</span>
     </span>
   );
 }

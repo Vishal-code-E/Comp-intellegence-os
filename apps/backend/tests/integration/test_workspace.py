@@ -1,4 +1,4 @@
-"""Signalmark web app endpoints: feed summary, saved changes, audit log,
+"""Compeior web app endpoints: feed summary, saved changes, audit log,
 workspace rename, profile and the public contact form."""
 
 from __future__ import annotations

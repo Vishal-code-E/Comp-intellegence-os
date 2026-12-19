@@ -67,7 +67,7 @@ export function ProductPreview() {
           </ul>
         </div>
       </div>
-      <figcaption className="sr-only">Illustration of the Signalmark change feed with example companies and prices.</figcaption>
+      <figcaption className="sr-only">Illustration of the Compeior change feed with example companies and prices.</figcaption>
     </figure>
   );
 }

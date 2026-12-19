@@ -1,4 +1,4 @@
-"""Workspace contracts for the Signalmark web app: feed summary, saved
+"""Workspace contracts for the Compeior web app: feed summary, saved
 changes, the organization audit log, workspace and profile settings, and the
 public contact form."""
 

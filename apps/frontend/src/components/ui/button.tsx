@@ -4,7 +4,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Signalmark buttons (`.btn` in the design handoff). `default` is the
+ * Compeior buttons (`.btn` in the design handoff). `default` is the
  * cobalt primary; `outline` the white secondary; `text` and `danger` are
  * the inline link-style actions used in tables. `white`, `glass` and `lift`
  * are the marketing variants.
