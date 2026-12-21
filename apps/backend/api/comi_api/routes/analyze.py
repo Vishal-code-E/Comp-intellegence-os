@@ -31,7 +31,14 @@ router = APIRouter(prefix="/v1/orgs/{org_id}", tags=["analyze"])
 def analyze_input(org_id: uuid.UUID, body: AnalyzeIn, ctx: OrgContext = Depends(require(*ALL_ROLES)),
                   db: Session = Depends(get_session)):
     """Analyze one pasted or typed input. Results are not stored."""
-    if classify_input(body.input) in ("url", "name"):
+    return run_analysis(db, ctx, body.input)
+
+
+def run_analysis(db: Session, ctx: OrgContext, text: str) -> dict:
+    """The analyze rules, shared with the assistant's analyze tool: link and
+    name inputs are refused while billing pauses checks and are rate limited
+    per organization; pasted text never fetches."""
+    if classify_input(text) in ("url", "name"):
         state = billing.org_billing_state(db, ctx.org_id, utcnow())
         if not state.checks_allowed:
             raise ApiError(409, "billing_paused", billing.REASON_TEXT.get(state.reason or "", "paused by billing"),
@@ -41,6 +48,6 @@ def analyze_input(org_id: uuid.UUID, body: AnalyzeIn, ctx: OrgContext = Depends(
     fetcher, _robots = dispatch.collectors()
     try:
         # robots=None: analyze() builds a robots policy that spends the same request budget.
-        return analyze(body.input, fetcher).to_dict()
+        return analyze(text, fetcher).to_dict()
     finally:
         fetcher.close()

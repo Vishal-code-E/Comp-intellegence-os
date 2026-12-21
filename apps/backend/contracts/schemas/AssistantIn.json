@@ -1,0 +1,45 @@
+{
+  "$defs": {
+    "AssistantTurn": {
+      "properties": {
+        "role": {
+          "enum": [
+            "user",
+            "assistant"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "content": {
+          "maxLength": 20000,
+          "minLength": 1,
+          "title": "Content",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "content"
+      ],
+      "title": "AssistantTurn",
+      "type": "object"
+    }
+  },
+  "description": "The conversation so far, oldest first. The browser keeps it; nothing is stored.",
+  "properties": {
+    "messages": {
+      "items": {
+        "$ref": "#/$defs/AssistantTurn"
+      },
+      "maxItems": 40,
+      "minItems": 1,
+      "title": "Messages",
+      "type": "array"
+    }
+  },
+  "required": [
+    "messages"
+  ],
+  "title": "AssistantIn",
+  "type": "object"
+}

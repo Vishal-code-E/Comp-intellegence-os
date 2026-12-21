@@ -1,0 +1,14 @@
+{
+  "properties": {
+    "enabled": {
+      "description": "False when no model key is configured: the page is the analyzer only",
+      "title": "Enabled",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "enabled"
+  ],
+  "title": "AssistantStatus",
+  "type": "object"
+}

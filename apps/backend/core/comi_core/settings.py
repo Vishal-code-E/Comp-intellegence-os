@@ -62,6 +62,13 @@ class Settings(BaseSettings):
     contact_rate_per_ip: str = "5/hour"
     # Paste-and-analyze: link and name inputs fetch up to 12 requests each; pasted text is free.
     analyze_rate_per_org: str = "30/hour"
+    # Optional assistant on the Analyze page (Claude). Empty key: the assistant is
+    # off and the page works as the deterministic analyzer only. Each message
+    # makes one or more billed model calls; the limit is per organization.
+    anthropic_api_key: str = ""
+    assistant_model: str = "claude-opus-5-5"
+    assistant_effort: str = "medium"
+    assistant_rate_per_org: str = "60/hour"
     # Plan code (latest version) given to new organizations until billing exists.
     default_plan_code: str = "starter"
     trial_days: int = 30

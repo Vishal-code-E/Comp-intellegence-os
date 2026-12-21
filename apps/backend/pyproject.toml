@@ -30,6 +30,8 @@ dependencies = [
   "email-validator>=2.4",
   # DEV-05 billing (test mode): Checkout, Customer Portal, webhook verification
   "stripe>=15,<18",
+  # Optional Analyze-page assistant (off unless COMI_ANTHROPIC_API_KEY is set)
+  "anthropic>=2.23,<3",
 ]
 
 [project.optional-dependencies]
