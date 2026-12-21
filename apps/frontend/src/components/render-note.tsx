@@ -22,7 +22,7 @@ export const RENDER_NOTES: Record<RenderStatus, Note> = {
 
 const TONE = {
   info: "text-steel",
-  warning: "text-[#885003]",
+  warning: "text-warning",
   danger: "text-alert",
 } as const;
 

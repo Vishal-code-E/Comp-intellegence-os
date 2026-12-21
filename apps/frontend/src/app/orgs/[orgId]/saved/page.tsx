@@ -23,7 +23,7 @@ export default function SavedPage() {
           // Unsaving updates the ID set at once; the row leaves on the next refresh.
           const shown = ids.data ? list.filter((e) => ids.data.has(e.id)) : list;
           return (
-            <div className="overflow-hidden rounded-2xl border border-line bg-white [&_ul>li:first-child>div]:border-t-0">
+            <div className="overflow-hidden rounded-2xl border border-line bg-card [&_ul>li:first-child>div]:border-t-0">
               <ChangeList events={shown} orgId={orgId} savedIds={ids.data} withPrice label="Saved changes"
                 hrefFor={(e) => `/orgs/${orgId}/feed/${e.id}`} empty="Nothing saved." />
             </div>

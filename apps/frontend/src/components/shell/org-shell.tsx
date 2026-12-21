@@ -1,22 +1,20 @@
 "use client";
-import {
-  Activity, Bookmark, ChevronsUpDown, CreditCard, Eye, FileText, Gauge, History, LayoutGrid, LifeBuoy, Plus,
-  ScanSearch, Settings, ShieldCheck, Sparkles, Users,
-} from "lucide-react";
+import { ChevronsUpDown, LifeBuoy, Plus } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
 import type { Schemas } from "@/lib/api/client";
 import { useOrg } from "@/lib/queries";
+import { useSidebarCollapsed } from "@/lib/sidebar";
 import { ROLE_LABEL, type Role } from "@/lib/roles";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
-import { AppShell, type NavSection, SidebarAction } from "./app-shell";
+import { AppShell, type NavItem, type NavSection, SidebarAction } from "./app-shell";
 import { RoleBadge } from "./role-badge";
 
 /** Page names for the breadcrumb, keyed by the first path segment after the org. */
 export const ORG_PAGES: Record<string, string> = {
-  analyze: "Analyze",
+  analyze: "Assistant",
   overview: "Overview",
   watchlist: "Watchlist",
   setup: "Find pages",
@@ -30,31 +28,45 @@ export const ORG_PAGES: Record<string, string> = {
   settings: "Settings",
 };
 
-export function orgSections(orgId: string, role: Role): NavSection[] {
+/** Pages shown as tabs under Settings (one sidebar entry covers them all). */
+const SETTINGS_SEGMENTS = new Set(["settings", "team", "usage", "billing", "audit"]);
+
+export function settingsTabs(orgId: string, role: Role): NavItem[] {
   const base = `/orgs/${orgId}`;
-  const workspace: NavSection["items"] = [
-    { href: `${base}/team`, label: "Team & invites", icon: Users },
-    { href: `${base}/usage`, label: "Usage", icon: Gauge },
-    { href: `${base}/billing`, label: "Billing", icon: CreditCard },
+  const tabs: NavItem[] = [
+    { href: `${base}/settings`, label: "General", icon: "workspace" },
+    { href: `${base}/team`, label: "Team & invites", icon: "team" },
+    { href: `${base}/usage`, label: "Usage", icon: "usage" },
+    { href: `${base}/billing`, label: "Billing", icon: "billing" },
   ];
   // The audit log is readable by Owners and Admins only (the API enforces it),
   // including while suspended: reading never needs write access.
-  if (role === "owner" || role === "admin") workspace.push({ href: `${base}/audit`, label: "Audit log", icon: History });
-  workspace.push({ href: `${base}/settings`, label: "Settings", icon: Settings });
+  if (role === "owner" || role === "admin") tabs.push({ href: `${base}/audit`, label: "Audit log", icon: "audit" });
+  return tabs;
+}
+
+export function orgSections(orgId: string, role: Role): NavSection[] {
+  const base = `/orgs/${orgId}`;
   return [
     {
       title: "Monitoring",
       items: [
-        { href: `${base}/analyze`, label: "Analyze", icon: Sparkles },
-        { href: `${base}/overview`, label: "Overview", icon: LayoutGrid },
-        { href: `${base}/watchlist`, label: "Watchlist", icon: Eye },
-        { href: `${base}/setup`, label: "Find pages", icon: ScanSearch },
-        { href: `${base}/feed`, label: "Change feed", icon: Activity },
-        { href: `${base}/brief`, label: "Weekly brief", icon: FileText },
-        { href: `${base}/saved`, label: "Saved", icon: Bookmark },
+        { href: `${base}/analyze`, label: "Assistant", icon: "analyze" },
+        { href: `${base}/overview`, label: "Overview", icon: "overview" },
+        { href: `${base}/watchlist`, label: "Watchlist", icon: "watchlist" },
+        { href: `${base}/setup`, label: "Find pages", icon: "find-pages" },
+        { href: `${base}/feed`, label: "Change feed", icon: "change-feed" },
+        { href: `${base}/brief`, label: "Weekly brief", icon: "weekly-brief" },
+        { href: `${base}/saved`, label: "Saved", icon: "saved" },
       ],
     },
-    { title: "Workspace", items: workspace },
+    {
+      title: "Workspace",
+      items: [{
+        href: `${base}/settings`, label: "Settings", icon: "settings",
+        also: settingsTabs(orgId, role).map((t) => t.href),
+      }],
+    },
   ];
 }
 
@@ -67,21 +79,23 @@ function initials(name: string) {
 function WorkspaceCard({ me, orgId, orgName, role }: { me: Schemas["MeOut"]; orgId: string; orgName: string; role: Role }) {
   const router = useRouter();
   const org = useOrg(orgId);
+  const [collapsed] = useSidebarCollapsed();
   const plan = org.data?.plan?.name;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button"
-          className="flex w-full items-center gap-[11px] rounded-xl border border-line p-3 text-left text-[0.9rem] hover:bg-mist">
-          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-[#e8efff] text-[0.85rem] font-bold text-cobalt">
+          title={collapsed ? `Switch workspace (${orgName})` : undefined}
+          className="sm-ws flex w-full items-center gap-[11px] rounded-control border border-line p-3 text-left text-[0.9rem] hover:bg-hover">
+          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-selected text-[0.85rem] font-bold text-cobalt">
             {initials(orgName)}
           </span>
-          <span className="grid min-w-0 flex-1">
+          <span className="sm-ws-text grid min-w-0 flex-1">
             <span className="sr-only">Switch workspace. Current: </span>
             <b className="truncate text-ink">{orgName}</b>
             <span className="truncate text-[0.84rem] text-steel">{plan ? `${plan} plan` : ROLE_LABEL[role]}</span>
           </span>
-          <ChevronsUpDown aria-hidden className="size-4 shrink-0 text-steel" />
+          <ChevronsUpDown aria-hidden className="sm-ws-chevron size-4 shrink-0 text-steel" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-[230px]">
@@ -107,17 +121,24 @@ export function OrgShell({ me, orgId, membership, children }: {
   const readOnly = membership.status === "suspended";
   const segment = pathname.split("/")[3] ?? "analyze";
   const page = ORG_PAGES[segment] ?? "Workspace";
+  const crumbs = SETTINGS_SEGMENTS.has(segment) && segment !== "settings"
+    ? [membership.org_name, "Settings", page] : [membership.org_name, page];
+  // The Assistant (route: analyze) is a full canvas: no header bar, only the account menu. The role
+  // badge is dropped there unless the membership is read-only, which matters.
+  const bare = segment === "analyze";
+  const badge = <RoleBadge role={membership.role} readOnly={readOnly} />;
   return (
     <AppShell
       me={me}
       sections={orgSections(orgId, membership.role)}
       card={<WorkspaceCard me={me} orgId={orgId} orgName={membership.org_name} role={membership.role} />}
-      crumbs={[membership.org_name, page]}
+      crumbs={crumbs}
       settingsHref={`/orgs/${orgId}/settings`}
-      headerExtra={<RoleBadge role={membership.role} readOnly={readOnly} />}
+      bare={bare}
+      headerExtra={bare && !readOnly ? undefined : badge}
       footer={
         <>
-          {me.is_staff && <SidebarAction href="/admin" icon={ShieldCheck}>Operator console</SidebarAction>}
+          {me.is_staff && <SidebarAction href="/admin" icon="staff">Operator console</SidebarAction>}
           <SidebarAction href="/contact" icon={LifeBuoy}>Contact support</SidebarAction>
         </>
       }

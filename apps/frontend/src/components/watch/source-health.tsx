@@ -12,7 +12,7 @@ const UNHEALTHY = new Set(["failed", "blocked", "stale"]);
 export function SourceHealth({ orgId, watches }: { orgId: string; watches: Schemas["WatchOut"][] }) {
   const bad = watches.filter((w) => UNHEALTHY.has(w.status));
   return (
-    <section aria-labelledby="health-title" className="rounded-2xl border border-line bg-white p-5">
+    <section aria-labelledby="health-title" className="rounded-2xl border border-line bg-card p-5">
       <h2 id="health-title" className="text-[1.05rem] font-bold tracking-[-0.035em]">Source health</h2>
       <p className="mt-1 text-[0.88rem] text-steel">Fetch problems appear here, never as competitor events.</p>
       {bad.length === 0 ? (

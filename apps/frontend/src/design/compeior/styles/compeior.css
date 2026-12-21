@@ -1,0 +1,50 @@
+/* compeior design system 1.0 (styles/compeior.css). The package's @font-face
+   rules are omitted: the app already bundles the identical DM Sans and Lora
+   files through next/font (src/app/layout.tsx), exposed as --font-dm/--font-lora. */
+.cp-ui{
+  --cp-midnight:#08192E; --cp-cobalt:#2358DF; --cp-aqua:#39D0C3; --cp-glacier:#D5EAFF;
+  --cp-ink:#102340; --cp-text:#354B69; --cp-muted:#586A83;
+  --cp-surface:#FFFFFF; --cp-canvas:#F5F8FD; --cp-line:#DCE4F0; --cp-outline:#7588A4;
+  --cp-accent:#416DEC; --cp-action:#2358DF; --cp-on-action:#FFFFFF;
+  --cp-active:#2358DF; --cp-selected:#E8F0FF; --cp-hover:#F2F6FC; --cp-focus:#2358DF;
+  --cp-positive:#087766; --cp-positive-bg:#E1F6EF;
+  --cp-warning:#98560C; --cp-warning-bg:#FFF2DE;
+  --cp-danger:#B23C47; --cp-danger-bg:#FFEEF0;
+  --cp-sans:var(--font-dm),Arial,sans-serif; --cp-serif:var(--font-lora),Georgia,serif;
+  --cp-r-control:10px; --cp-r-panel:16px; --cp-r-frame:20px;
+  --cp-step:4px; --cp-gap:16px; --cp-pad:24px;
+  font:400 1rem/1.5 var(--cp-sans); color:var(--cp-ink);
+}
+.cp-ui[data-theme=dark],.cp-ui [data-theme=dark]{
+  --cp-ink:#FFFFFF; --cp-text:#D1DEF2; --cp-muted:#AABFDA;
+  --cp-surface:#08192E; --cp-canvas:#071425; --cp-line:#263B56; --cp-outline:#7892B2;
+  --cp-accent:#86B1FF; --cp-action:#90B9FF; --cp-on-action:#08192E;
+  --cp-active:#FFFFFF; --cp-selected:#153C78; --cp-hover:#132B47; --cp-focus:#82B4FF;
+  --cp-positive:#88E7D6; --cp-positive-bg:#103931;
+  --cp-warning:#FFD28D; --cp-warning-bg:#432D11;
+  --cp-danger:#FFABAF; --cp-danger-bg:#471E2A;
+}
+.cp-ui,.cp-ui *{box-sizing:border-box}
+.cp-ui :is(a,button,input,select,textarea):focus-visible{outline:3px solid var(--cp-focus);outline-offset:3px}
+.cp-ui .cp-caption{font:700 .75rem/1.4 var(--cp-sans);letter-spacing:.105em;text-transform:uppercase;color:var(--cp-muted)}
+.cp-ui.cp-nav{width:min(100%,294px);background:var(--cp-surface);padding:24px 14px;display:flex;flex-direction:column;gap:20px;overflow:auto}
+.cp-nav .cp-home{display:flex;align-items:center;min-height:44px;margin:0 12px}
+.cp-home img{display:block;max-width:100%;height:auto}
+.cp-nav section{border-top:1px solid var(--cp-line);padding-top:24px;margin:0 10px;display:grid;gap:6px}
+.cp-nav .cp-caption{margin:0 0 8px 4px}
+.cp-nav .cp-item{position:relative;display:flex;align-items:center;gap:16px;padding:10px 15px;min-height:46px;color:var(--cp-text);font-size:1.0625rem;line-height:1.4;letter-spacing:-.017em;text-decoration:none;border-radius:var(--cp-r-control);margin-inline:-10px;overflow-wrap:anywhere}
+.cp-item svg{flex:none}
+.cp-item:hover{background:var(--cp-hover)}
+.cp-item[aria-current=page]{color:var(--cp-active);background:var(--cp-selected);font-weight:700;--cp-accent:currentColor}
+.cp-item[aria-current=page]::before{content:'';position:absolute;inset-inline-start:0;top:calc(50% - 11px);height:22px;width:3px;border-radius:3px;background:var(--cp-focus)}
+.cp-ui[data-theme=dark] .cp-item[aria-current=page]{--cp-accent:var(--cp-aqua)}
+.cp-ui .cp-button,.cp-ui .cp-field{min-height:44px;padding:10px 16px;border-radius:var(--cp-r-control);font:inherit}
+.cp-ui .cp-field{border:1px solid var(--cp-outline);color:var(--cp-ink);background:var(--cp-surface);max-width:100%}
+.cp-ui .cp-button{background:var(--cp-action);color:var(--cp-on-action);font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;--cp-accent:currentColor}
+.cp-ui .cp-button:hover:enabled{filter:brightness(.93)}
+.cp-ui .cp-button:disabled{cursor:not-allowed;opacity:.52}
+.cp-ui .cp-panel{border-radius:var(--cp-r-panel);border:1px solid var(--cp-line);background:var(--cp-surface);padding:var(--cp-pad)}
+.cp-ui .cp-status{color:var(--cp-positive);background:var(--cp-positive-bg);padding:5px 10px;border-radius:8px;font:700 .8125rem/1.4 var(--cp-sans);display:inline-flex;align-items:center;gap:6px;--cp-accent:currentColor}
+.cp-ui .cp-status[data-state=warning]{color:var(--cp-warning);background:var(--cp-warning-bg)}
+.cp-ui .cp-status[data-state=danger]{color:var(--cp-danger);background:var(--cp-danger-bg)}
+@media(forced-colors: active){.cp-item[aria-current=page]{outline:solid 2px Highlight}.cp-ui svg path{forced-color-adjust:auto}.cp-button{border:1px solid ButtonText}}

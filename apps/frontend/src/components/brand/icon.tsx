@@ -1,8 +1,7 @@
 import { cn } from "@/lib/utils";
 
-/** Stroke icons drawn for the Compeior prototype (24×24 grid). */
+/** Stroke icons drawn for the marketing site and dialogs (24×24 grid). App navigation uses CompeiorIcon. */
 const PATHS = {
-  mark: "M1 19 10 3h5L6 19Zm7 0 9-16h4l-9 16Zm6 0 5-9 5 9Z",
   down: "m6 9 6 6 6-6",
   menu: "M3 6h18M3 12h18M3 18h18",
   play: "M6 3v18l15-9Z",
@@ -29,7 +28,7 @@ const PATHS = {
 export type IconName = keyof typeof PATHS;
 export const ICON_NAMES = Object.keys(PATHS) as IconName[];
 
-const FILLED: ReadonlySet<IconName> = new Set(["mark", "play"]);
+const FILLED: ReadonlySet<IconName> = new Set(["play"]);
 
 export function Icon({ name, className }: { name: IconName; className?: string }) {
   const filled = FILLED.has(name);
@@ -40,7 +39,7 @@ export function Icon({ name, className }: { name: IconName; className?: string }
       viewBox="0 0 24 24"
       fill={filled ? "currentColor" : "none"}
       stroke="currentColor"
-      strokeWidth={name === "mark" ? 0 : 1.75}
+      strokeWidth={1.75}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={cn("block size-[18px] shrink-0", className)}
@@ -50,12 +49,23 @@ export function Icon({ name, className }: { name: IconName; className?: string }
   );
 }
 
-export function Brand({ className, markClassName }: { className?: string; markClassName?: string }) {
+const BRAND = "/compeior/brand";
+
+/**
+ * The compeior wordmark from the design system (public/compeior/brand).
+ * tone "auto" follows the app theme; "dark" is for midnight surfaces (the
+ * marketing hero and footer, the sign-in artwork); "light" pins the light art.
+ * The image's alt text is the lowercase product name.
+ */
+export function Brand({ tone = "auto", className }: { tone?: "auto" | "light" | "dark"; className?: string }) {
+  const img = (variant: "light" | "dark", extra?: string) => (
+    // Plain <img>: a fixed-size SVG needs no image optimisation.
+    <img src={`${BRAND}/compeior-wordmark-${variant}.svg`} alt="compeior" width={549} height={100}
+      className={cn("block h-full w-auto", extra)} />
+  );
   return (
-    <span className={cn("inline-flex items-center gap-[9px] text-[1.48rem] font-bold tracking-[0.01em]", className)}>
-      <Icon name="mark" className={cn("size-[35px]", markClassName)} />
-      {/* Wordmark in capitals; the text stays "Compeior" so screen readers say the word. */}
-      <span className="uppercase">Compeior</span>
+    <span className={cn("inline-flex h-[30px] shrink-0 items-center", className)}>
+      {tone === "auto" ? <>{img("light", "dark:hidden")}{img("dark", "hidden dark:block")}</> : img(tone)}
     </span>
   );
 }

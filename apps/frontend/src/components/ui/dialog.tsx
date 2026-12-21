@@ -21,7 +21,7 @@ export function DialogContent({ className, children, title, description }: {
   const [opener] = React.useState(() => (typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null)));
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-[#07193388] backdrop-blur-[4px]" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-overlay backdrop-blur-[4px]" />
       <DialogPrimitive.Content
         onCloseAutoFocus={(e) => {
           if (opener && opener !== document.body && opener.isConnected) {
@@ -30,7 +30,7 @@ export function DialogContent({ className, children, title, description }: {
           }
         }}
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 grid max-h-[90svh] w-[min(94%,500px)] -translate-x-1/2 -translate-y-1/2 gap-[18px] overflow-y-auto rounded-2xl border border-line bg-white p-[19px] text-ink shadow-soft [overflow-wrap:anywhere] tablet:p-6",
+          "fixed left-1/2 top-1/2 z-50 grid max-h-[90svh] w-[min(94%,500px)] -translate-x-1/2 -translate-y-1/2 gap-[18px] overflow-y-auto rounded-2xl border border-line bg-card p-[19px] text-ink shadow-soft [overflow-wrap:anywhere] tablet:p-6",
           className,
         )}
         {...(description ? {} : { "aria-describedby": undefined })}

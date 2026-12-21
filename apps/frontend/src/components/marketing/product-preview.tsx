@@ -1,4 +1,5 @@
-import { Activity, Bookmark, ChevronRight, Eye, FileText, Gauge, ScanSearch, Users } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { CompeiorIcon, type CompeiorIconName } from "@/design/compeior/react/CompeiorIcon";
 import { Brand } from "@/components/brand/icon";
 
 /**
@@ -13,14 +14,14 @@ const ROWS = [
   { company: "Northstar", tile: "bg-[#e9efff] text-cobalt", tag: "Trial change", tagCls: "bg-[#fff2da] text-[#8b4f02]", title: "Free trial shortened to 7 days", from: "", to: "", when: "5 days ago" },
 ];
 
-const NAV = [
-  { icon: Gauge, label: "Overview" },
-  { icon: Eye, label: "Watchlist" },
-  { icon: ScanSearch, label: "Find pages" },
-  { icon: Activity, label: "Change feed", active: true },
-  { icon: FileText, label: "Weekly brief" },
-  { icon: Bookmark, label: "Saved" },
-  { icon: Users, label: "Team & invites" },
+const NAV: { icon: CompeiorIconName; label: string; active?: boolean }[] = [
+  { icon: "overview", label: "Overview" },
+  { icon: "watchlist", label: "Watchlist" },
+  { icon: "find-pages", label: "Find pages" },
+  { icon: "change-feed", label: "Change feed", active: true },
+  { icon: "weekly-brief", label: "Weekly brief" },
+  { icon: "saved", label: "Saved" },
+  { icon: "settings", label: "Settings" },
 ];
 
 export function ProductPreview() {
@@ -28,16 +29,16 @@ export function ProductPreview() {
     <figure className="m-0">
       <div aria-hidden className="pointer-events-none select-none overflow-hidden rounded-[18px] bg-mist text-left text-ink desk:grid desk:grid-cols-[205px_minmax(0,1fr)]">
         <div className="hidden border-r border-line bg-white p-4 desk:block">
-          <Brand className="gap-[7px] text-[1.05rem]" markClassName="size-[24px] text-cobalt" />
+          <Brand tone="light" className="h-[24px]" />
           <div className="mt-5 rounded-xl border border-line p-2.5">
             <p className="text-[0.82rem] font-bold">Pricing team</p>
             <p className="text-[0.74rem] text-steel">Growth plan</p>
           </div>
-          <p className="mt-5 text-[0.66rem] tracking-[0.1em] text-steel">MONITORING</p>
+          <p className="mt-5 text-[0.66rem] font-bold tracking-[0.105em] text-steel">MONITORING</p>
           <ul className="mt-2 grid gap-0.5 text-[0.84rem]">
-            {NAV.map(({ icon: I, label, active }) => (
-              <li key={label} className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 ${active ? "bg-[#e9efff] font-bold text-cobalt" : "text-[#374765]"}`}>
-                <I className="size-4" /> {label}
+            {NAV.map(({ icon, label, active }) => (
+              <li key={label} className={`relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 ${active ? "bg-selected font-bold text-cobalt before:absolute before:left-0 before:top-[calc(50%-8px)] before:h-4 before:w-[3px] before:rounded-[3px] before:bg-cobalt" : "text-body"}`}>
+                <CompeiorIcon name={icon} size={16} /> {label}
               </li>
             ))}
           </ul>
@@ -67,7 +68,7 @@ export function ProductPreview() {
           </ul>
         </div>
       </div>
-      <figcaption className="sr-only">Illustration of the Compeior change feed with example companies and prices.</figcaption>
+      <figcaption className="sr-only">Illustration of the compeior change feed with example companies and prices.</figcaption>
     </figure>
   );
 }

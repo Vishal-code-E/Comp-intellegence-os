@@ -12,18 +12,47 @@ import { explainError } from "@/lib/explain";
 import { fmtDate } from "@/lib/format";
 import { useMe, useRemoveMember, useResendVerification, useUpdateOrg, useUpdateProfile } from "@/lib/queries";
 import { can, requiredRoles, ROLE_LABEL } from "@/lib/roles";
+import { type ThemePref, useTheme } from "@/lib/theme";
 
 const PROVIDER_LABEL: Record<string, string> = { google: "Google", microsoft: "Microsoft", github: "GitHub", password: "Email and password" };
 
 function Section({ id, title, description, children }: { id: string; title: string; description?: string; children: React.ReactNode }) {
   return (
-    <section aria-labelledby={id} className="grid gap-4 rounded-2xl border border-line bg-white p-5 tablet:p-6">
+    <section aria-labelledby={id} className="grid gap-4 rounded-2xl border border-line bg-card p-5 tablet:p-6">
       <div>
         <h2 id={id} className="text-[1.25rem] font-bold tracking-[-0.045em]">{title}</h2>
         {description && <p className="mt-1 text-[0.92rem] text-steel">{description}</p>}
       </div>
       {children}
     </section>
+  );
+}
+
+const THEMES: { value: ThemePref; label: string; hint: string }[] = [
+  { value: "light", label: "Light", hint: "Glacier and white surfaces" },
+  { value: "dark", label: "Dark", hint: "Black surfaces with blue accents" },
+  { value: "system", label: "System", hint: "Follows your device setting" },
+];
+
+/** Theme is a per-browser preference (saved on this device), not a workspace setting. */
+function AppearanceSection() {
+  const { pref, setPref } = useTheme();
+  return (
+    <Section id="appearance-title" title="Appearance" description="Saved in this browser. Applies to every workspace you open here.">
+      <div role="radiogroup" aria-labelledby="appearance-title" className="grid gap-2.5 tablet:grid-cols-3">
+        {THEMES.map((t) => (
+          <label key={t.value}
+            className="flex cursor-pointer items-start gap-3 rounded-control border border-line p-3.5 hover:bg-hover has-[:checked]:border-selected-line has-[:checked]:bg-selected has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring">
+            <input type="radio" name="theme" value={t.value} checked={pref === t.value} onChange={() => setPref(t.value)}
+              className="mt-1 size-4 accent-cobalt" />
+            <span className="grid">
+              <b className="text-ink">{t.label}</b>
+              <span className="text-[0.86rem] text-steel">{t.hint}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </Section>
   );
 }
 
@@ -64,6 +93,7 @@ export default function SettingsPage() {
           hint={canRename ? undefined : `Renaming requires the ${requiredRoles("manageTeam")} role.`}
           onSave={(name) => updateOrg.mutate({ name }, { onSuccess: () => toast.success("Workspace renamed"), onError: err })} />
       </Section>
+      <AppearanceSection />
 
       {u && (
         <Section id="profile-title" title="Your profile" description="Shown to teammates in this and your other workspaces.">

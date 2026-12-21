@@ -86,7 +86,7 @@ export default function OverviewPage() {
               color={EVENT_STYLE.price_decrease.color} />
           </div>
           <div className="grid grid-cols-1 gap-3 tablet:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] tablet:gap-4 wide:grid-cols-[minmax(0,1.95fr)_minmax(0,1fr)]">
-            <section aria-labelledby="recent-title" className="min-w-0 rounded-[14px] border border-line bg-white">
+            <section aria-labelledby="recent-title" className="min-w-0 rounded-[14px] border border-line bg-card">
               <PanelHead id="recent-title" title="Recent changes">
                 <Link href={`${base}/feed`} className="text-[0.88rem] font-bold text-cobalt">View all</Link>
               </PanelHead>
@@ -99,11 +99,11 @@ export default function OverviewPage() {
             <Breakdown counts={counts} feedHref={(t) => `${base}/feed?type=${t}`} />
           </div>
           {s.by_competitor.length > 0 && (
-            <section aria-labelledby="by-competitor" className="rounded-[14px] border border-line bg-white">
+            <section aria-labelledby="by-competitor" className="rounded-[14px] border border-line bg-card">
               <PanelHead id="by-competitor" title="Most active competitors" />
               <ul className="m-0 list-none p-0">
                 {s.by_competitor.slice(0, 5).map((c) => (
-                  <li key={c.competitor_id} className="flex items-center justify-between gap-3 border-t border-[#edf0f5] px-4 py-3 tablet:px-[18px]">
+                  <li key={c.competitor_id} className="flex items-center justify-between gap-3 border-t border-line px-4 py-3 tablet:px-[18px]">
                     <Link href={`${base}/feed?competitor=${c.competitor_id}`} className="min-w-0 truncate font-bold text-ink">{c.competitor_name}</Link>
                     <span className="text-[0.9rem] text-steel">{c.count} change{c.count === 1 ? "" : "s"}</span>
                   </li>

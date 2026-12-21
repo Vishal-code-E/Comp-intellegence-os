@@ -35,7 +35,7 @@ export function ErrorBlock({ error, onRetry }: { error: unknown; onRetry?: () =>
 
 export function EmptyBlock({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="grid place-items-center gap-2 rounded-2xl border border-line bg-white px-6 py-10 text-center">
+    <div className="grid place-items-center gap-2 rounded-2xl border border-line bg-card px-6 py-10 text-center">
       <p className="text-[1.05rem] font-bold tracking-[-0.03em]">{title}</p>
       {children && <div className="max-w-[46ch] text-[0.93rem] text-steel">{children}</div>}
     </div>

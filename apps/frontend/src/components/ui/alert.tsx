@@ -4,10 +4,10 @@ import { cn } from "@/lib/utils";
 
 /** The handoff's `.notice`. */
 const TONES = {
-  info: { icon: Info, cls: "border-[#d2e5ff] bg-[#edf4ff] text-[#245291]" },
-  warning: { icon: AlertTriangle, cls: "border-[#fae9c6] bg-[#fff6e6] text-[#885003]" },
-  danger: { icon: OctagonAlert, cls: "border-[#f6cfd8] bg-[#fff0f3] text-[#93263c]" },
-  neutral: { icon: CircleAlert, cls: "border-line bg-mist text-[#3f4f69]" },
+  info: { icon: Info, cls: "border-selected-line bg-selected text-cobalt" },
+  warning: { icon: AlertTriangle, cls: "border-warning-line bg-warning-soft text-warning" },
+  danger: { icon: OctagonAlert, cls: "border-danger-line bg-danger-soft text-danger" },
+  neutral: { icon: CircleAlert, cls: "border-line bg-mist text-body" },
 } as const;
 
 export function Alert({ tone = "info", title, children, className, role }: {

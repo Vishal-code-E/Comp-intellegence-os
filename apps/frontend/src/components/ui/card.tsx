@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 /** The handoff's `.panel`: white, 1px line border, 16px radius. */
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("min-w-0 rounded-2xl border border-line bg-white text-ink [overflow-wrap:anywhere]", className)} {...props} />;
+  return <div className={cn("min-w-0 rounded-2xl border border-line bg-card text-ink [overflow-wrap:anywhere]", className)} {...props} />;
 }
 export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return <div className={cn("flex flex-col gap-1.5 p-5 pb-3 tablet:p-6 tablet:pb-3", className)} {...props} />;
@@ -23,7 +23,7 @@ export function Stat({ label, value, note, className, children }: {
   label: React.ReactNode; value: React.ReactNode; note?: React.ReactNode; className?: string; children?: React.ReactNode;
 }) {
   return (
-    <section className={cn("relative min-w-0 overflow-hidden rounded-2xl border border-line bg-white px-3 py-3 tablet:px-[22px] tablet:py-5", className)}>
+    <section className={cn("relative min-w-0 overflow-hidden rounded-2xl border border-line bg-card px-3 py-3 tablet:px-[22px] tablet:py-5", className)}>
       <p className="min-h-[34px] text-[0.81rem] leading-[1.28] text-steel tablet:min-h-0 tablet:text-[0.92rem] tablet:leading-normal">{label}</p>
       <strong className="mt-1 block text-[1.32rem] font-bold leading-[1.2] tracking-[-0.055em] tablet:text-[1.86rem] desk:text-[2.16rem]">{value}</strong>
       {note && <p className="mt-0.5 hidden text-[0.8rem] text-steel tablet:block">{note}</p>}

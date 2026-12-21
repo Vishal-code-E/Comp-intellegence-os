@@ -1,7 +1,7 @@
 "use client";
-import { Gauge, LayoutGrid, Pause, Play } from "lucide-react";
 import * as React from "react";
 import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/query-state";
+import { CompeiorIcon } from "@/design/compeior/react/CompeiorIcon";
 import { AppShell, type NavSection } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
 import { SignedIn } from "@/components/shell/signed-in";
@@ -157,10 +157,10 @@ function Console() {
                         <Td className="tabular-nums">{s.active_watches} / {s.orgs_served} orgs</Td>
                         <Td>
                           {s.policy_status === "approved" ? (
-                            <Button size="sm" variant="outline" onClick={() => setPending({ source: s, action: "pause" })} aria-label={`Pause ${s.canonical_url}`}><Pause aria-hidden /> Pause</Button>
+                            <Button size="sm" variant="outline" onClick={() => setPending({ source: s, action: "pause" })} aria-label={`Pause ${s.canonical_url}`}><CompeiorIcon name="pause" size={16} /> Pause</Button>
                           ) : s.policy_status === "paused" ? (
                             <Button size="sm" variant="outline" onClick={() => setPending({ source: s, action: "resume" })}
-                              aria-label={`Resume ${s.canonical_url}`}><Play aria-hidden /> Resume</Button>
+                              aria-label={`Resume ${s.canonical_url}`}><CompeiorIcon name="resume" size={16} /> Resume</Button>
                           ) : <span className="text-[0.8rem] text-steel">Policy decision</span>}
                         </Td>
                       </tr>
@@ -215,8 +215,8 @@ function Console() {
 }
 
 const SECTIONS: NavSection[] = [
-  { title: "Operator", items: [{ href: "/admin", label: "Cost console", icon: Gauge, exact: true }] },
-  { title: "Account", items: [{ href: "/app", label: "Your workspaces", icon: LayoutGrid, exact: true }] },
+  { title: "Operator", items: [{ href: "/admin", label: "Cost console", icon: "costs", exact: true }] },
+  { title: "Account", items: [{ href: "/app", label: "Your workspaces", icon: "workspace", exact: true }] },
 ];
 
 export default function AdminPage() {

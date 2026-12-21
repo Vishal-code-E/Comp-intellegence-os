@@ -28,13 +28,13 @@ type Outcome = { ok: true; watch: Schemas["WatchOut"] } | { ok: false; title: st
 const STEP_INDEX: Record<Step, number> = { find: 1, select: 2, review: 3, done: 3 };
 
 export function Panel({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("grid gap-[18px] rounded-2xl border border-line bg-white p-[clamp(22px,4vw,40px)] shadow-soft [overflow-wrap:anywhere]", className)}>{children}</div>;
+  return <div className={cn("grid gap-[18px] rounded-2xl border border-line bg-card p-[clamp(22px,4vw,40px)] shadow-soft [overflow-wrap:anywhere]", className)}>{children}</div>;
 }
 
 export function PanelIntro({ title, children, icon = true }: { title: string; children?: React.ReactNode; icon?: boolean }) {
   return (
     <div className="grid gap-2.5">
-      {icon && <span aria-hidden className="grid size-12 place-items-center rounded-[13px] bg-[#e8efff] text-cobalt"><ScanSearch className="size-6" /></span>}
+      {icon && <span aria-hidden className="grid size-12 place-items-center rounded-[13px] bg-selected text-cobalt"><ScanSearch className="size-6" /></span>}
       <h2 className="text-[clamp(1.6rem,2.4vw,2.1rem)] font-bold leading-[1.16] tracking-[-0.05em]">{title}</h2>
       {children && <p className="text-steel">{children}</p>}
     </div>
@@ -353,7 +353,7 @@ export function FindPages({ orgId, role, readOnly, onStepChange, doneHref, onAdd
             return (
               <li key={c.key} className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3 first:border-0">
                 <span className="min-w-0 flex-1 font-bold">{PAGE_TYPE_LABEL[c.page_type]} <span className="font-normal text-steel">{hostOf(c.url)}</span></span>
-                {o?.ok && <span className="flex items-center gap-1.5 text-[0.88rem] text-[#08674e]"><CircleCheck aria-hidden className="size-4" /> Added</span>}
+                {o?.ok && <span className="flex items-center gap-1.5 text-[0.88rem] text-positive"><CircleCheck aria-hidden className="size-4" /> Added</span>}
                 {o && !o.ok && <span className="flex items-center gap-1.5 text-[0.88rem] text-alert"><XCircle aria-hidden className="size-4" /> {o.title}</span>}
               </li>
             );

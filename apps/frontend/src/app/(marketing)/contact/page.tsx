@@ -7,7 +7,7 @@ import { SiteHeader } from "@/components/marketing/site-header";
 
 export const metadata: Metadata = {
   title: "Contact",
-  description: "Questions about Compeior plans, monitoring or your workspace.",
+  description: "Questions about compeior plans, monitoring or your workspace.",
 };
 
 export default function ContactPage() {

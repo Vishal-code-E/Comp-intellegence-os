@@ -12,7 +12,7 @@ import { useSubscription, useUsage } from "@/lib/queries";
 
 function Panel({ id, title, description, children }: { id: string; title: string; description?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section aria-labelledby={id} className="grid gap-4 rounded-2xl border border-line bg-white p-5 tablet:p-6">
+    <section aria-labelledby={id} className="grid gap-4 rounded-2xl border border-line bg-card p-5 tablet:p-6">
       <div>
         <h2 id={id} className="text-[1.25rem] font-bold tracking-[-0.045em]">{title}</h2>
         {description && <p className="mt-1 text-[0.92rem] text-steel">{description}</p>}

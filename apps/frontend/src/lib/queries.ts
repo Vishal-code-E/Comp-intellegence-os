@@ -26,6 +26,7 @@ export const keys = {
   audit: (id: string, action: string) => ["org", id, "audit", action] as const,
   watch: (id: string, wid: string) => ["org", id, "watch", wid] as const,
   discovery: (id: string, cid: string, job: string | null) => ["org", id, "discovery", cid, job] as const,
+  assistant: (id: string) => ["org", id, "assistant"] as const,
 };
 
 const path = (org_id: string) => ({ params: { path: { org_id } } });
@@ -426,6 +427,24 @@ export function useAudit(orgId: string, action: string, enabled = true) {
 export function useAnalyze(orgId: string) {
   return useMutation({
     mutationFn: (input: string) => unwrap(api.POST("/v1/orgs/{org_id}/analyze", { ...path(orgId), body: { input } })),
+    meta: { silent: true },
+  });
+}
+
+/** Whether this server has the optional assistant (a model key) configured. */
+export function useAssistantStatus(orgId: string) {
+  return useQuery({
+    queryKey: keys.assistant(orgId),
+    queryFn: () => unwrap(api.GET("/v1/orgs/{org_id}/assistant", path(orgId))),
+    staleTime: Infinity,
+  });
+}
+
+/** One assistant reply to the conversation so far (the browser keeps the history). */
+export function useAsk(orgId: string) {
+  return useMutation({
+    mutationFn: (messages: Schemas["AssistantTurn"][]) =>
+      unwrap(api.POST("/v1/orgs/{org_id}/assistant/messages", { ...path(orgId), body: { messages } })),
     meta: { silent: true },
   });
 }

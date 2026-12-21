@@ -22,7 +22,7 @@ test("home: hero, product illustration, how it works, pricing and FAQ", async ({
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: /Stay ahead of every\s*competitor move\./ })).toBeVisible();
   await expect(page.getByRole("link", { name: "Start free trial" }).first()).toHaveAttribute("href", "/register");
-  await expect(page.getByRole("figure").first()).toContainText("Illustration of the Compeior change feed");
+  await expect(page.getByRole("figure").first()).toContainText("Illustration of the compeior change feed");
   await expect(page.getByRole("heading", { name: /From a website to\s*verified changes\./ })).toBeVisible();
   await expect(page.getByRole("link", { name: "Start with Growth" })).toHaveAttribute("href", "/register?plan=growth");
   await page.getByText("Do you bypass robots.txt or blocking?").click();

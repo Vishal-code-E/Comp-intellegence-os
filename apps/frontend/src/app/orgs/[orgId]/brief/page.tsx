@@ -55,7 +55,7 @@ export default function BriefPage() {
         : !brief ? <LoadingBlock label="Preparing the brief" />
         : (
           <article aria-label="Brief" className="grid gap-[22px]">
-            <section className="sm-print-avoid rounded-2xl border border-line bg-white p-5 tablet:p-7">
+            <section className="sm-print-avoid rounded-2xl border border-line bg-card p-5 tablet:p-7">
               <p className="text-[0.78rem] font-bold tracking-[0.11em] text-cobalt">SUMMARY</p>
               <p className="mt-3 text-[1.25rem] leading-[1.45] tracking-[-0.025em] tablet:text-[1.45rem]" data-testid="brief-headline">
                 {brief.headline}
@@ -72,7 +72,7 @@ export default function BriefPage() {
               <Stat label="Price changes" value={brief.priceChanges} />
             </div>
             <div className="grid gap-4 tablet:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-              <section aria-labelledby="by-company" className="min-w-0 rounded-2xl border border-line bg-white p-5 tablet:p-6">
+              <section aria-labelledby="by-company" className="min-w-0 rounded-2xl border border-line bg-card p-5 tablet:p-6">
                 <h2 id="by-company" className="text-[1.25rem] font-bold tracking-[-0.045em]">Changes by competitor</h2>
                 {brief.groups.length === 0 ? (
                   <p className="mt-3 text-steel">No confirmed changes in this period. Monitoring continues on schedule.</p>

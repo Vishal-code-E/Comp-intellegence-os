@@ -16,7 +16,7 @@ export function DropdownMenuContent({ children, align = "end", className }: { ch
   return (
     <Menu.Portal>
       <Menu.Content align={align} sideOffset={6}
-        className={cn("z-50 min-w-52 rounded-xl border border-line bg-white p-1.5 text-ink shadow-[0_16px_50px_#0c2b5124]", className)}>
+        className={cn("z-50 min-w-52 rounded-xl border border-line bg-card p-1.5 text-ink shadow-[var(--shadow)]", className)}>
         {children}
       </Menu.Content>
     </Menu.Portal>
@@ -25,7 +25,22 @@ export function DropdownMenuContent({ children, align = "end", className }: { ch
 
 export const DropdownMenuItem = React.forwardRef<HTMLDivElement, React.ComponentProps<typeof Menu.Item>>(
   ({ className, ...props }, ref) => (
-    <Menu.Item ref={ref} className={cn("flex cursor-default select-none items-center gap-2.5 rounded-lg px-2.5 py-2 text-[0.92rem] outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-mist [&_svg]:size-4 [&_svg]:text-steel", className)} {...props} />
+    <Menu.Item ref={ref} className={cn("flex cursor-default select-none items-center gap-2.5 rounded-lg px-2.5 py-2 text-[0.92rem] outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-hover [&_svg]:size-4 [&_svg]:text-steel", className)} {...props} />
   ),
 );
 DropdownMenuItem.displayName = "DropdownMenuItem";
+
+export const DropdownMenuRadioGroup = Menu.RadioGroup;
+
+/** A choice in a radio group; the current one shows a check. */
+export const DropdownMenuRadioItem = React.forwardRef<HTMLDivElement, React.ComponentProps<typeof Menu.RadioItem>>(
+  ({ className, children, ...props }, ref) => (
+    <Menu.RadioItem ref={ref} className={cn("flex cursor-default select-none items-center gap-2.5 rounded-lg px-2.5 py-2 text-[0.92rem] outline-none data-[highlighted]:bg-hover data-[state=checked]:font-bold [&_svg]:size-4 [&_svg]:text-steel", className)} {...props}>
+      {children}
+      <Menu.ItemIndicator className="ml-auto text-cobalt">
+        <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="!text-cobalt"><path d="m5 12 5 5 9-10" /></svg>
+      </Menu.ItemIndicator>
+    </Menu.RadioItem>
+  ),
+);
+DropdownMenuRadioItem.displayName = "DropdownMenuRadioItem";

@@ -1,75 +1,199 @@
 @import "tailwindcss";
 @import "../styles/compeior.css";
+@import "../design/compeior/styles/compeior.css";
 
-/* Light only. Keep `dark:` class-based (no element gets .dark) so leftover
-   dark: utilities never follow the OS colour scheme. */
-@custom-variant dark (&:where(.dark, .dark *));
+/* Theme: html[data-theme] is "light" or "dark" (set before paint by the
+   script in layout.tsx). `dark:` utilities follow it, never the OS directly. */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 /*
- * Compeior design tokens. Source of truth: the approved prototype's
- * style.css (:root). The original names are kept as CSS custom properties
- * (--navy, --ink, …) and mapped into Tailwind's theme below.
- *
- * The app's older semantic names (background, primary, muted, …) are mapped
- * onto the same palette, so screens built with them pick up the brand.
- * Light only: the prototype defines no dark theme.
+ * compeior design tokens. Source of truth: src/design/compeior/styles/tokens.json
+ * (the design system's "base" and "darkOverrides"). The app's older names
+ * (--navy, --ink, --blue, --mist, …) are kept and pointed at the system's
+ * roles, so every screen picks up the identity; Tailwind names are mapped
+ * below. Any element can pin a theme with data-theme="light" or "dark".
  */
-:root {
-  --navy: #08192e;
-  --ink: #122039;
-  --blue: #2358df;
-  --glacier: #d5eaff;
-  --mist: #f6f8fc;
-  --line: #e2e7ef;
-  --muted: #586881;
+:root, [data-theme=light] {
+  color-scheme: light;
+  --navy: #08192e;        /* midnight: dark areas */
+  --aqua: #39d0c3;        /* highlight on dark surfaces only, never text on white */
+  --glacier: #d5eaff;     /* light details on dark backgrounds */
+  --ink: #102340;
+  --text: #354b69;
+  --muted: #586a83;
+  --blue: #2358df;        /* cobalt: actions and links */
+  --cobalt-deep: #1a47c4;
+  --mist: #f5f8fd;        /* canvas */
+  --surface: #ffffff;
+  --line: #dce4f0;        /* separators */
+  --outline: #7588a4;     /* form controls */
+  --accent: #416dec;      /* icon accent tone */
+  --hover: #f2f6fc;
+  --selected: #e8f0ff;
+  --selected-line: #c9daff;
+  --active: #2358df;
+  --focus: #2358df;
+  --teal: #087766;        /* positive */
+  --positive-bg: #e1f6ef;
+  --warning: #98560c;
+  --warning-bg: #fff2de;
+  --warning-line: #f3d9a8;
+  --warning-fill: #d98a10;
+  --red: #b23c47;         /* danger */
+  --danger-bg: #ffeef0;
+  --danger-line: #f4c9cf;
   --purple: #7846cf;
-  --teal: #087d69;
-  --red: #ab3749;
+  --purple-bg: #f2eaff;
+  --overlay: #07193378;
+  --chart-pricing: #3267ed;
+  --chart-product: #8d65e7;
+  --chart-website: #16ab92;
   --space: 4px;
-  --control: 9px;
-  --panel: 14px;
-  --frame: 22px;
+  --control: 10px;
+  --panel: 16px;
+  --frame: 20px;
   --shadow: 0 16px 50px #0c2b5115;
   --page: 1200px;
-  --focus: #6ba8ff;
 
-  --background: #ffffff;
+  --background: var(--surface);
   --foreground: var(--ink);
   --muted-bg: var(--mist);
   --muted-foreground: var(--muted);
-  --card: #ffffff;
+  --card: var(--surface);
   --border: var(--line);
-  --input: #bcc8da;
+  --input: var(--outline);
   --primary: var(--blue);
   --primary-foreground: #ffffff;
-  --secondary: #e4ecff;
-  --secondary-foreground: #1b50d2;
+  --secondary: var(--selected);
+  --secondary-foreground: var(--active);
   --destructive: var(--red);
   --destructive-foreground: #ffffff;
   --ring: var(--focus);
   --radius: var(--control);
 }
 
+/* Dark = black and blue (the product owner's call, replacing the design
+   system's midnight-navy darkOverrides): true-black page, near-black panels,
+   neutral greys for text and lines, blue for actions, links and selection.
+   Contrast: text >= 4.5:1 and control borders >= 3:1 on these surfaces. */
+[data-theme=dark] {
+  color-scheme: dark;
+  --navy: #0a0a0a;
+  --ink: #ffffff;
+  --text: #d4d4d8;
+  --muted: #a1a1aa;
+  --blue: #4f8bff;
+  --cobalt-deep: #7aa7ff;
+  --mist: #000000;
+  --surface: #0a0a0a;
+  --line: #262626;
+  --outline: #737373;
+  --accent: #4f8bff;
+  --hover: #171717;
+  --selected: #0c1d3f;
+  --selected-line: #1e3a8a;
+  --active: #ffffff;
+  --focus: #4f8bff;
+  --teal: #5eead4;
+  --positive-bg: #04241f;
+  --warning: #fcd34d;
+  --warning-bg: #2a1d05;
+  --warning-line: #5c4310;
+  --warning-fill: #f59e0b;
+  --red: #fca5a5;
+  --danger-bg: #2d0b12;
+  --danger-line: #6b1d2a;
+  --purple: #c4b5fd;
+  --purple-bg: #1c1433;
+  --overlay: #000000c2;
+  --chart-pricing: #4f8bff;
+  --chart-product: #a78bfa;
+  --chart-website: #34d399;
+  --shadow: 0 16px 50px #000000;
+  --primary-foreground: #000000;
+  --destructive-foreground: #000000;
+}
+
+/* The design system's .cp-ui roles follow the app theme set on <html>, so the
+   sidebar and any .cp-* component switch with it. The aqua highlight marks
+   the current page on dark surfaces only. */
+.cp-ui {
+  --cp-ink: var(--ink); --cp-text: var(--text); --cp-muted: var(--muted);
+  --cp-surface: var(--surface); --cp-canvas: var(--mist); --cp-line: var(--line); --cp-outline: var(--outline);
+  --cp-accent: var(--accent); --cp-action: var(--blue); --cp-on-action: var(--primary-foreground);
+  --cp-active: var(--active); --cp-selected: var(--selected); --cp-hover: var(--hover); --cp-focus: var(--focus);
+  --cp-positive: var(--teal); --cp-positive-bg: var(--positive-bg);
+  --cp-warning: var(--warning); --cp-warning-bg: var(--warning-bg);
+  --cp-danger: var(--red); --cp-danger-bg: var(--danger-bg);
+}
+[data-theme=dark] .cp-item[aria-current=page] { --cp-accent: var(--aqua); }
+.cp-nav .cp-item:hover { text-decoration: none; }
+
+/* Collapsed desktop sidebar: html[data-sidebar=collapsed] (saved per browser,
+   set before paint). Only the desktop aside (.sm-rail) collapses; the phone
+   drawer always shows labels. Labels and captions stay readable by screen
+   readers (visually hidden, not removed). */
+@media (min-width: 981px) {
+  .sm-shell { transition: grid-template-columns 0.2s ease; }
+  html[data-sidebar=collapsed] .sm-shell { grid-template-columns: 72px minmax(0, 1fr); }
+  html[data-sidebar=collapsed] .sm-rail .cp-nav { padding-inline: 12px; }
+  html[data-sidebar=collapsed] .sm-rail .sm-full-only,
+  html[data-sidebar=collapsed] .sm-rail .sm-ws-chevron { display: none; }
+  html[data-sidebar=collapsed] .sm-rail .sm-rail-toggle { margin-inline: auto; }
+  html[data-sidebar=collapsed] .sm-rail .cp-nav section { margin-inline: 0; padding-top: 14px; }
+  html[data-sidebar=collapsed] .sm-rail .cp-item { justify-content: center; gap: 0; padding-inline: 0; margin-inline: 0; }
+  html[data-sidebar=collapsed] .sm-rail .sm-sidebar-foot { margin-inline: 0; }
+  html[data-sidebar=collapsed] .sm-rail .sm-ws { justify-content: center; padding: 4px; border-color: transparent; }
+  html[data-sidebar=collapsed] .sm-rail .cp-caption,
+  html[data-sidebar=collapsed] .sm-rail .cp-item > span,
+  html[data-sidebar=collapsed] .sm-rail .sm-ws-text {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) { .sm-shell { transition: none; } }
+
 @theme inline {
-  /* Compeior palette (prototype names; "muted" text is `steel`, "blue" is `cobalt`). */
+  /* compeior palette (older names kept: "muted" text is `steel`, cobalt is `--blue`). */
   --color-navy: var(--navy);
+  --color-midnight: var(--navy);
+  --color-aqua: var(--aqua);
   --color-ink: var(--ink);
+  --color-body: var(--text);
   --color-cobalt: var(--blue);
-  --color-cobalt-deep: #1544c6;
+  --color-cobalt-deep: var(--cobalt-deep);
   --color-glacier: var(--glacier);
   --color-mist: var(--mist);
+  --color-canvas: var(--mist);
+  --color-surface: var(--surface);
   --color-line: var(--line);
+  --color-outline: var(--outline);
   --color-steel: var(--muted);
   --color-iris: var(--purple);
+  --color-iris-soft: var(--purple-bg);
   --color-jade: var(--teal);
+  --color-positive: var(--teal);
+  --color-positive-soft: var(--positive-bg);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-bg);
+  --color-warning-line: var(--warning-line);
+  --color-warning-fill: var(--warning-fill);
   --color-alert: var(--red);
-  --color-select: #e4ecff;
-  --color-select-ink: #1b50d2;
+  --color-danger: var(--red);
+  --color-danger-soft: var(--danger-bg);
+  --color-danger-line: var(--danger-line);
+  --color-hover: var(--hover);
+  --color-select: var(--selected);
+  --color-selected: var(--selected);
+  --color-selected-line: var(--selected-line);
+  --color-select-ink: var(--active);
+  --color-active: var(--active);
+  --color-overlay: var(--overlay);
 
   /* Change type accents (chart strokes and tag tints). */
-  --color-pricing: #3267ed;
-  --color-product: #8d65e7;
-  --color-website: #16ab92;
+  --color-pricing: var(--chart-pricing);
+  --color-product: var(--chart-product);
+  --color-website: var(--chart-website);
 
   /* Semantic names used by the authenticated app. */
   --color-background: var(--background);

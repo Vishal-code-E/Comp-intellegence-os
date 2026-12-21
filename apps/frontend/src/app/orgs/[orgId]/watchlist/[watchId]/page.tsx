@@ -63,7 +63,7 @@ export default function PageHistory() {
                   <RenderNote status={w.render_status} />
                   <div className="mt-4"><WatchActions w={w} usage={usage.data} compact /></div>
                 </Card>
-                <section aria-labelledby="history-title" className="min-w-0 rounded-2xl border border-line bg-white">
+                <section aria-labelledby="history-title" className="min-w-0 rounded-2xl border border-line bg-card">
                   <PanelHead id="history-title" title="Confirmed changes on this page" />
                   {events.isPending ? <div className="p-4"><LoadingBlock label="Loading changes" rows={3} /></div>
                     : events.isError ? <div className="p-4"><ErrorBlock error={events.error} onRetry={() => events.refetch()} /></div>
@@ -74,7 +74,7 @@ export default function PageHistory() {
                           : "No confirmed changes yet. A change appears after it is seen on two consecutive checks."} />
                     )}
                   {events.hasNextPage && (
-                    <div className="border-t border-[#edf0f5] p-3 text-center">
+                    <div className="border-t border-line p-3 text-center">
                       <Button variant="outline" size="sm" onClick={() => events.fetchNextPage()} disabled={events.isFetchingNextPage}>
                         {events.isFetchingNextPage ? "Loading…" : "Load more"}
                       </Button>

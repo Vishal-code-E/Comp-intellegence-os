@@ -35,9 +35,9 @@ export default function AuditPage() {
         : audit.isError ? <ErrorBlock error={audit.error} onRetry={() => audit.refetch()} />
         : items.length === 0 ? <EmptyBlock title="No activity yet">{action ? "Nothing of this kind has been recorded." : "Changes to this workspace are recorded here."}</EmptyBlock>
         : (
-          <ol aria-label="Activity" className="overflow-hidden rounded-2xl border border-line bg-white" data-testid="audit-list">
+          <ol aria-label="Activity" className="overflow-hidden rounded-2xl border border-line bg-card" data-testid="audit-list">
             {items.map((e) => (
-              <li key={e.id} className="grid gap-0.5 border-t border-[#edf0f5] px-5 py-3.5 first:border-0 tablet:grid-cols-[minmax(0,1fr)_auto] tablet:items-baseline tablet:gap-4">
+              <li key={e.id} className="grid gap-0.5 border-t border-line px-5 py-3.5 first:border-0 tablet:grid-cols-[minmax(0,1fr)_auto] tablet:items-baseline tablet:gap-4">
                 <p className="min-w-0 [overflow-wrap:anywhere]">
                   <b>{e.actor_name || e.actor_email || "System"}</b> {auditSentence(e.action, e.details as AuditDetails)}
                 </p>

@@ -26,7 +26,7 @@ function Wizard({ me }: { me: Schemas["MeOut"] }) {
   return (
     <div className="sm-setup-bg min-h-dvh bg-mist">
       <header className="mx-auto flex w-[min(1100px,92%)] items-center justify-between py-6">
-        <Link href="/" aria-label="Compeior home"><Brand className="gap-[7px] text-[1.2rem]" markClassName="size-[27px] text-cobalt" /></Link>
+        <Link href="/" aria-label="compeior home"><Brand className="h-[28px]" /></Link>
         <AccountMenu me={me} />
       </header>
       <main id="main" className="mx-auto grid w-[min(760px,92%)] gap-4 pb-16 pt-4">

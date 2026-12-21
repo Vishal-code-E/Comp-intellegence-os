@@ -58,7 +58,7 @@ describe("event helpers", () => {
   });
 
   it("builds an empty donut when there are no counts", () => {
-    expect(donutGradient([])).toBe("conic-gradient(#e9eff7 0 100%)");
+    expect(donutGradient([])).toBe("conic-gradient(var(--line) 0 100%)");
     expect(donutGradient([{ color: "#000", count: 1 }, { color: "#fff", count: 3 }])).toBe("conic-gradient(#000 0.00% 25.00%, #fff 25.00% 100.00%)");
   });
 });

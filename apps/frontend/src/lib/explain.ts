@@ -115,6 +115,14 @@ export function explainError(err: unknown): Explanation {
       return { title: "The operator console is for platform staff", detail: "" };
     case "rate_limited":
       return { title: "Too many requests", detail: "Please wait a moment and try again." };
+    case "assistant_busy":
+      return { title: "The assistant is busy", detail: "Try again in a minute." };
+    case "assistant_unavailable":
+      return { title: "The assistant isn't available right now", detail: "Try again shortly. Pasting a pricing link still works." };
+    case "assistant_failed":
+      return { title: "The assistant couldn't answer that", detail: "Try rephrasing the question." };
+    case "assistant_disabled":
+      return { title: "The assistant isn't set up on this server", detail: "Paste a pricing link, a name or pricing text to analyze it." };
     case "unauthenticated":
       return { title: "Your session has ended", detail: "Sign in again to continue." };
     case "forbidden":

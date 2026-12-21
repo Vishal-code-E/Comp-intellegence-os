@@ -14,17 +14,17 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "border border-transparent bg-cobalt text-white hover:-translate-y-px hover:bg-cobalt-deep hover:shadow-[0_3px_14px_#1234821a]",
-        destructive: "border border-transparent bg-alert text-white hover:bg-[#962c3e]",
-        outline: "border border-[#d6deea] bg-white text-ink hover:bg-mist",
-        secondary: "border border-[#d6deea] bg-mist text-ink hover:bg-[#edf1f8]",
-        ghost: "font-normal text-[#465670] hover:bg-mist hover:text-ink",
+        default: "border border-transparent bg-cobalt text-primary-foreground hover:-translate-y-px hover:bg-cobalt-deep hover:shadow-[0_3px_14px_#1234821a]",
+        destructive: "border border-transparent bg-danger text-destructive-foreground hover:brightness-95",
+        outline: "border border-line bg-card text-ink hover:bg-hover",
+        secondary: "border border-line bg-mist text-ink hover:bg-hover",
+        ghost: "font-normal text-body hover:bg-mist hover:text-ink",
         link: "px-0 text-cobalt hover:underline",
         text: "min-h-0 px-0 py-0.5 text-cobalt hover:underline",
         danger: "min-h-0 px-0 py-0.5 text-alert hover:underline",
         white: "bg-white text-ink hover:-translate-y-0.5 hover:shadow-[0_6px_18px_#08192e25]",
         glass: "sm-glass hover:-translate-y-0.5 hover:shadow-[0_6px_18px_#08192e25]",
-        chip: "border border-[#dce2ed] bg-white font-normal text-[#394760] hover:bg-mist",
+        chip: "border border-line bg-card font-normal text-body hover:bg-hover",
         lift: "bg-cobalt text-white hover:-translate-y-0.5 hover:bg-cobalt-deep hover:shadow-[0_6px_18px_#08192e25]",
       },
       size: {

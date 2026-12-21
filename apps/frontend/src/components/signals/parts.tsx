@@ -73,7 +73,7 @@ export function ChangeRow({ event, href, saved, orgId, withPrice }: {
 }) {
   const title = eventTitle(event);
   return (
-    <div className="flex min-w-0 items-center gap-1 border-t border-[#edf0f5] pr-1.5 hover:bg-[#f8faff] tablet:pr-3">
+    <div className="flex min-w-0 items-center gap-1 border-t border-line pr-1.5 hover:bg-canvas tablet:pr-3">
       <Link href={href} className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-[13px] text-ink hover:no-underline tablet:gap-[11px] tablet:px-[17px] tablet:py-[14px]">
         <CompanyTile name={event.competitor_name} />
         <span className="grid min-w-0 flex-1 gap-[3px]">
@@ -83,7 +83,7 @@ export function ChangeRow({ event, href, saved, orgId, withPrice }: {
             <TypeTag type={event.event_type} />
             <span className="sr-only"> · </span>
           </strong>
-          <span className="text-[0.81rem] font-normal text-[#52617a] tablet:truncate tablet:text-[0.86rem]">{title}</span>
+          <span className="text-[0.81rem] font-normal text-body tablet:truncate tablet:text-[0.86rem]">{title}</span>
         </span>
         {withPrice && <PriceDelta event={event} />}
         <span className="shrink-0 text-[0.75rem] font-normal text-steel tablet:text-[0.78rem]">
@@ -101,7 +101,7 @@ export function ChangeList({ events, hrefFor, savedIds, orgId, empty, withPrice,
   events: FeedEvent[]; hrefFor: (e: FeedEvent) => string; savedIds?: Set<string>; orgId?: string; empty?: React.ReactNode;
   withPrice?: boolean; label?: string; testId?: string;
 }) {
-  if (!events.length) return <div className="border-t border-[#edf0f5] px-6 py-[34px] text-center text-steel">{empty ?? "No changes yet."}</div>;
+  if (!events.length) return <div className="border-t border-line px-6 py-[34px] text-center text-steel">{empty ?? "No changes yet."}</div>;
   return (
     <ul aria-label={label} data-testid={testId} className="m-0 list-none p-0">
       {events.map((e) => (
@@ -137,8 +137,8 @@ export function MetricCard({ icon: Icon, label, value, caption, trend, color }: 
   trend?: number[]; color: string;
 }) {
   return (
-    <section className="relative min-w-0 overflow-hidden rounded-[10px] border border-line bg-white px-2 pb-[5px] pt-2.5 tablet:rounded-[14px] tablet:p-[13px] wide:px-4 wide:pb-[11px] wide:pt-[17px]">
-      <h2 className="flex min-h-[34px] items-center gap-[7px] text-[0.75rem] font-normal leading-[1.2] text-[#53627b] tablet:min-h-0 tablet:text-[0.83rem] tablet:leading-normal desk:text-[0.88rem]">
+    <section className="relative min-w-0 overflow-hidden rounded-[10px] border border-line bg-card px-2 pb-[5px] pt-2.5 tablet:rounded-[14px] tablet:p-[13px] wide:px-4 wide:pb-[11px] wide:pt-[17px]">
+      <h2 className="flex min-h-[34px] items-center gap-[7px] text-[0.75rem] font-normal leading-[1.2] text-body tablet:min-h-0 tablet:text-[0.83rem] tablet:leading-normal desk:text-[0.88rem]">
         <Icon aria-hidden className="hidden size-4 tablet:block" />
         {label}
       </h2>
@@ -157,12 +157,12 @@ export function Breakdown({ counts, feedHref, title = "Change breakdown" }: {
   const total = shown.reduce((n, t) => n + (counts[t] ?? 0), 0);
   const parts = shown.map((t) => ({ color: EVENT_STYLE[t].color, count: counts[t] ?? 0 }));
   return (
-    <section aria-labelledby="breakdown-title" className="min-w-0 rounded-[14px] border border-line bg-white pb-3">
+    <section aria-labelledby="breakdown-title" className="min-w-0 rounded-[14px] border border-line bg-card pb-3">
       <PanelHead id="breakdown-title" title={title} />
       <div role="img" aria-label={total ? `${total} changes: ${shown.map((t) => `${counts[t]} ${EVENT_LABEL[t].toLowerCase()}`).join(", ")}` : "No changes in this period"}
         className="mx-auto mb-4 mt-2.5 grid aspect-square w-[136px] place-items-center rounded-full"
         style={{ background: donutGradient(parts) }}>
-        <span className="grid aspect-square w-[103px] content-center justify-items-center rounded-full bg-white">
+        <span className="grid aspect-square w-[103px] content-center justify-items-center rounded-full bg-card">
           <b className="text-[1.7rem] leading-[1.2]">{total}</b>
           <small className="text-[0.78rem] text-steel">{total === 1 ? "Change" : "Changes"}</small>
         </span>
@@ -183,10 +183,10 @@ export function Breakdown({ counts, feedHref, title = "Change breakdown" }: {
             return (
               <li key={t}>
                 {feedHref ? (
-                  <Link href={feedHref(t)} className="flex items-center gap-2 font-normal text-[#475575] hover:text-cobalt">
+                  <Link href={feedHref(t)} className="flex items-center gap-2 font-normal text-body hover:text-cobalt">
                     {body}<span className="sr-only">. Show in change feed</span>
                   </Link>
-                ) : <span className="flex items-center gap-2 text-[#475575]">{body}</span>}
+                ) : <span className="flex items-center gap-2 text-body">{body}</span>}
               </li>
             );
           })}

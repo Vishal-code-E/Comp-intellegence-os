@@ -82,13 +82,13 @@ export function AddPagesForm({ orgId, competitorId, minInterval, onAdded }: {
             </div>
             {outcome?.ok && (
               <p role="status" className="flex flex-wrap items-center gap-2 text-sm">
-                <CircleCheck className="size-4 text-emerald-700" aria-hidden /> Added
+                <CircleCheck className="size-4 text-positive" aria-hidden /> Added
                 <StatusBadge status={outcome.watch.status} /> <span className="text-steel">{outcome.watch.url}</span>
               </p>
             )}
             {outcome && !outcome.ok && (
               <div role="alert" className="flex gap-2 text-sm">
-                <XCircle className="mt-0.5 size-4 shrink-0 text-red-700" aria-hidden />
+                <XCircle className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
                 <div><p className="font-medium">{outcome.title}</p>{outcome.detail && <p className="text-steel">{outcome.detail}</p>}</div>
               </div>
             )}

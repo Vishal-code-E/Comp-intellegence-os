@@ -35,7 +35,7 @@ export default function EventDetailPage() {
                 actions={
                   <>
                     <SaveToggle orgId={orgId} eventId={ev.id} saved={saved.data?.has(ev.id) ?? false} label={title} withText
-                      className="border border-line bg-white px-3 py-2" />
+                      className="border border-line bg-card px-3 py-2" />
                     <Badge tone="success">Confirmed</Badge>
                   </>
                 }

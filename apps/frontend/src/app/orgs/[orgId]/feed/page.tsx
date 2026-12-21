@@ -70,14 +70,14 @@ function Feed() {
               </Select>
             </Field>
             <Button variant="outline" className="self-end" aria-expanded={showMore} aria-controls="feed-filters" onClick={() => setShowMore((v) => !v)}>
-              <SlidersHorizontal aria-hidden /> Filters{extra > 0 && <span className="rounded-md bg-[#e9efff] px-1.5 text-[0.78rem] text-cobalt">{extra}</span>}
+              <SlidersHorizontal aria-hidden /> Filters{extra > 0 && <span className="rounded-md bg-selected px-1.5 text-[0.78rem] text-cobalt">{extra}</span>}
             </Button>
           </>
         }
       />
       {showMore && (
         <form id="feed-filters" aria-label="Filter events" onSubmit={(e) => e.preventDefault()}
-          className="grid gap-5 rounded-2xl border border-line bg-white p-5 tablet:p-6">
+          className="grid gap-5 rounded-2xl border border-line bg-card p-5 tablet:p-6">
           <fieldset className="grid gap-2.5">
             <legend className="mb-2 text-[0.91rem] font-bold">Event type</legend>
             <div className="flex flex-wrap gap-x-5 gap-y-2.5">
@@ -123,7 +123,7 @@ function Feed() {
               {filtered ? "Try widening the filters." : "Events appear after a change is seen on two consecutive checks."}
             </EmptyBlock>
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-line bg-white [&_ul>li:first-child>div]:border-t-0">
+            <div className="overflow-hidden rounded-2xl border border-line bg-card [&_ul>li:first-child>div]:border-t-0">
               <ChangeList events={items} orgId={orgId} savedIds={saved.data} withPrice label="Events" testId="event-list"
                 hrefFor={(e) => `/orgs/${orgId}/feed/${e.id}`} />
             </div>

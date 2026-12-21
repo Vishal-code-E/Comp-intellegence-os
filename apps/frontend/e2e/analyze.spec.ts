@@ -7,14 +7,14 @@ test("analyze pasted text, a link and a name; track the link", async ({ page }) 
   const s = await signUp(page);
   const org = await api(page, s, "POST", "/v1/orgs", { name: "Analyze team" });
 
-  // The workspace opens on Analyze.
+  // The workspace opens on the Assistant (route: analyze).
   await page.goto(`/orgs/${org.id}`);
   await expect(page).toHaveURL(new RegExp(`/orgs/${org.id}/analyze$`));
-  await expect(page.getByRole("heading", { name: "Analyze pricing" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /How can I help/ })).toBeVisible();
   const box = page.getByLabel("Pricing link, competitor name or pricing text");
 
   // 1. Pasted text (the sample): plans and highlights, nothing to track.
-  await page.getByRole("button", { name: "Try a sample" }).click();
+  await page.getByRole("button", { name: /Try a sample/ }).click();
   await expect(page.getByRole("heading", { name: "Pricing from your paste" })).toBeFocused();
   await expect(page.getByTestId("analysis-plans").getByRole("listitem")).toHaveCount(4);
   const highlights = page.getByTestId("analysis-highlights");
@@ -32,18 +32,19 @@ test("analyze pasted text, a link and a name; track the link", async ({ page }) 
   const url = fixtureUrl("/acme/pricing");
   await box.fill(url);
   await box.press("Enter");
-  await expect(page.getByTestId("analysis-plans").getByRole("listitem")).toHaveCount(4);
-  await page.getByLabel("Competitor name", { exact: true }).fill("Acme");
-  await page.getByRole("button", { name: "Track price changes" }).click();
+  // The chat keeps earlier answers above, so read the newest one.
+  await expect(page.getByTestId("analysis-plans").last().getByRole("listitem")).toHaveCount(4);
+  await page.getByLabel("Competitor name", { exact: true }).last().fill("Acme");
+  await page.getByRole("button", { name: "Track price changes" }).last().click();
   await expect(page.getByText("Tracking started")).toBeVisible();
   const watches = await (await page.request.get(`/v1/orgs/${org.id}/watches`)).json();
   expect(watches.map((w: { url: string }) => w.url)).toEqual([url]);
 
   // Analyzing it again reuses the competitor and says it's already tracked.
   await box.fill(url);
-  await page.getByRole("button", { name: "Analyze", exact: true }).click();
+  await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(page.getByText("We'll check this page on your plan's schedule and add it to Acme.")).toBeVisible();
-  await page.getByRole("button", { name: "Track price changes" }).click();
+  await page.getByRole("button", { name: "Track price changes" }).last().click();
   await expect(page.getByText("You already monitor this page")).toBeVisible();
 });
 

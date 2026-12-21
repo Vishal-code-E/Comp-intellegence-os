@@ -51,15 +51,15 @@ export default function BillingPage() {
 
   return (
     <>
-      <PageHeader title="Billing" description="Your plan, payment and add-ons. Payments run on Stripe; card details never reach Compeior." />
+      <PageHeader title="Billing" description="Your plan, payment and add-ons. Payments run on Stripe; card details never reach compeior." />
       {returned && <Alert tone={returned.tone} title={returned.title}>{returned.body}</Alert>}
       <QueryState query={sub} loadingLabel="Loading subscription">
         {(s) => (
           <>
-            <section aria-labelledby="plan-title" className="grid gap-4 rounded-2xl border border-line bg-white p-5 tablet:p-6">
+            <section aria-labelledby="plan-title" className="grid gap-4 rounded-2xl border border-line bg-card p-5 tablet:p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex items-start gap-3.5">
-                  <span aria-hidden className="grid size-12 place-items-center rounded-[13px] bg-[#e8efff] text-cobalt"><CreditCard className="size-6" /></span>
+                  <span aria-hidden className="grid size-12 place-items-center rounded-[13px] bg-selected text-cobalt"><CreditCard className="size-6" /></span>
                   <div>
                     <p className="text-[0.86rem] text-steel">Current plan</p>
                     <h2 id="plan-title" className="text-[1.6rem] font-bold tracking-[-0.05em]">{s.plan.name}</h2>

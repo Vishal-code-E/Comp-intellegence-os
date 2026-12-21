@@ -27,11 +27,11 @@ export function ObservationPair({ ev }: { ev: Detail }) {
         const v = sideValue(ev, key);
         return (
           <section key={key} aria-labelledby={`obs-${key}`}
-            className={cn("min-w-0 rounded-2xl border p-5 tablet:p-6", fresh ? "border-[#c6deff] bg-[#eaf3ff] text-[#174aab]" : "border-line bg-white")}>
-            <h2 id={`obs-${key}`} className="text-[0.88rem] font-normal tracking-normal text-current opacity-80">{label}</h2>
+            className={cn("min-w-0 rounded-2xl border p-5 tablet:p-6", fresh ? "border-selected-line bg-selected text-cobalt" : "border-line bg-card")}>
+            <h2 id={`obs-${key}`} className="text-[0.88rem] font-normal tracking-normal text-current">{label}</h2>
             <p className="mt-1 text-[2.4rem] font-bold leading-[1.15] tracking-[-0.055em] text-current tablet:text-[3.3rem]">{v.price}</p>
             {v.unit && <p className="mt-1 text-current">{v.unit}</p>}
-            <p className="mt-1 text-[0.84rem] text-current opacity-80">{fmtDateTime(ev[key].captured_at)}</p>
+            <p className="mt-1 text-[0.84rem] text-current">{fmtDateTime(ev[key].captured_at)}</p>
           </section>
         );
       })}
@@ -51,7 +51,7 @@ function Line({ label, children }: { label: string; children: React.ReactNode })
 export function SourceEvidence({ ev }: { ev: Detail }) {
   const f = ev.after.field ?? ev.before.field;
   return (
-    <section aria-labelledby="evidence-title" className="rounded-2xl border border-line bg-white p-5 tablet:p-6">
+    <section aria-labelledby="evidence-title" className="rounded-2xl border border-line bg-card p-5 tablet:p-6">
       <h2 id="evidence-title" className="text-[1.45rem] font-bold leading-[1.16] tracking-[-0.045em]">Source evidence</h2>
       <dl className="mt-2">
         <Line label="Source">

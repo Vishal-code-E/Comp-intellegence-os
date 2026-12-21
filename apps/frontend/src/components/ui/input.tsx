@@ -3,7 +3,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const CONTROL =
-  "w-full min-w-0 rounded-control border border-[#ced7e4] bg-white px-3.5 text-base text-ink shadow-[0_1px_2px_#08192e07] placeholder:text-[#8692a6] disabled:cursor-not-allowed disabled:bg-mist disabled:opacity-70 aria-[invalid=true]:border-alert";
+  "w-full min-w-0 rounded-control border border-line bg-card px-3.5 text-base text-ink shadow-[0_1px_2px_#08192e07] placeholder:text-steel disabled:cursor-not-allowed disabled:bg-mist disabled:opacity-70 aria-[invalid=true]:border-alert";
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   ({ className, ...props }, ref) => (

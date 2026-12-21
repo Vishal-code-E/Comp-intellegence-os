@@ -143,7 +143,7 @@ export function tileColor(seed: string) {
 /** Conic-gradient stops for a donut of counts. */
 export function donutGradient(parts: { color: string; count: number }[]) {
   const total = parts.reduce((n, p) => n + p.count, 0);
-  if (!total) return "conic-gradient(#e9eff7 0 100%)";
+  if (!total) return "conic-gradient(var(--line) 0 100%)";
   let at = 0;
   const stops = parts.filter((p) => p.count > 0).map((p) => {
     const from = at;

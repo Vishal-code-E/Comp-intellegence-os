@@ -49,7 +49,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       {children}
       {/* Prototype toast: navy, bottom centre. Errors keep their rich colours. */}
       <Toaster richColors position="bottom-center"
-        toastOptions={{ classNames: { default: "!bg-navy !text-white !border-navy !rounded-xl !font-sans" } }} />
+        toastOptions={{ classNames: { default: "!bg-navy !text-white !border-navy dark:!border-line !rounded-xl !font-sans" } }} />
     </QueryClientProvider>
   );
 }

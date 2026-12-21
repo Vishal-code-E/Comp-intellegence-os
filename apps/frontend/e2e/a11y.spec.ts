@@ -11,8 +11,8 @@ test("signed-out screens are accessible", async ({ page }) => {
   }
 });
 
-// Light only: the Compeior design defines no dark theme. Emulating an OS
-// dark preference must not change the app.
+// The default theme is "System": an OS dark preference switches the app to
+// the compeior dark theme, so both themes must pass the same checks.
 for (const scheme of ["light", "dark"] as const) {
   test(`workspace screens are accessible (${scheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
@@ -32,7 +32,7 @@ for (const scheme of ["light", "dark"] as const) {
     await api(page, s, "POST", `/v1/orgs/${orgId}/invites`, { email: `a11y-${Date.now()}@example.com`, role: "analyst" });
 
     const screens: [string, string][] = [
-      ["analyze", "Analyze pricing"], ["overview", "Overview"], ["watchlist", "Watchlist"], ["feed", "Change feed"], ["brief", "Weekly brief"],
+      ["analyze", "How can I help"], ["overview", "Overview"], ["watchlist", "Watchlist"], ["feed", "Change feed"], ["brief", "Weekly brief"],
       ["saved", "Saved"], ["usage", "Usage"], ["billing", "Billing"], ["team", "Team & invites"],
       ["audit", "Audit log"], ["settings", "Settings"], ["setup", "Find pages"],
     ];

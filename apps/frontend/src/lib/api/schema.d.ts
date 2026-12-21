@@ -841,6 +841,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Assistant Status */
+        get: operations["assistant_status_v1_orgs__org_id__assistant_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/assistant/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask
+         * @description One assistant reply to the conversation so far. Nothing is stored.
+         */
+        post: operations["ask_v1_orgs__org_id__assistant_messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/contact": {
         parameters: {
             query?: never;
@@ -1187,6 +1224,47 @@ export interface components {
             trial_days: number | null;
             /** Confidence */
             confidence: number;
+        };
+        /**
+         * AssistantIn
+         * @description The conversation so far, oldest first. The browser keeps it; nothing is stored.
+         */
+        AssistantIn: {
+            /** Messages */
+            messages: components["schemas"]["AssistantTurn"][];
+        };
+        /** AssistantOut */
+        AssistantOut: {
+            /**
+             * Reply
+             * @description Markdown: paragraphs, lists, bold, inline code and links to app pages
+             */
+            reply: string;
+            /**
+             * Analyses
+             * @description Pricing analyses the assistant ran, for the plan cards
+             */
+            analyses?: components["schemas"]["AnalysisOut"][];
+            /** Used Tools */
+            used_tools?: string[];
+        };
+        /** AssistantStatus */
+        AssistantStatus: {
+            /**
+             * Enabled
+             * @description False when no model key is configured: the page is the analyzer only
+             */
+            enabled: boolean;
+        };
+        /** AssistantTurn */
+        AssistantTurn: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Content */
+            content: string;
         };
         /** AuditEntry */
         AuditEntry: {
@@ -4573,6 +4651,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnalysisOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assistant_status_v1_orgs__org_id__assistant_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_v1_orgs__org_id__assistant_messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
                 };
             };
             /** @description Validation Error */

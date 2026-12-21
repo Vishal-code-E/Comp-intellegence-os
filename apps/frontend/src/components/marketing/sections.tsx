@@ -94,7 +94,7 @@ export function SiteFooter() {
     <footer className="bg-navy pb-9 pt-14 text-white">
       <div className="mx-auto grid w-[min(var(--page),89%)] gap-10 desk:grid-cols-[minmax(0,1.2fr)_repeat(3,minmax(0,1fr))]">
         <div>
-          <Link href="/" aria-label="Compeior home" className="inline-flex"><Brand className="gap-[9px] text-[1.48rem]" markClassName="size-[35px]" /></Link>
+          <Link href="/" aria-label="compeior home" className="inline-flex"><Brand tone="dark" className="h-[34px]" /></Link>
           <p className="mt-4 max-w-[280px] text-white/75">Follow pricing changes and check the evidence behind them.</p>
         </div>
         {FOOTER.map((col) => (
@@ -107,7 +107,7 @@ export function SiteFooter() {
         ))}
       </div>
       <div className="mx-auto mt-12 flex w-[min(var(--page),89%)] flex-wrap justify-between gap-3 border-t border-white/15 pt-7 text-white/70">
-        <span>© {new Date().getFullYear()} Compeior</span>
+        <span>© {new Date().getFullYear()} compeior</span>
         <span>Public pages only. We respect robots.txt and never bypass blocking.</span>
       </div>
     </footer>

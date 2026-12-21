@@ -310,7 +310,8 @@ Paste-and-analyze (ported from the `claude/project-thread-hs5ar4` branch):
   competitor on the same site, or creates one (Owner/Admin), then creates
   the watch (Owner/Admin/Analyst). Entitlements, quotas, robots and
   duplicate checks apply as usual. Pasted input can't be tracked.
-- **Home.** The workspace opens on Analyze (`/orgs/{id}`, `/app`, the
+- **Home.** The workspace opens on the Assistant, shown as "Assistant" in the
+  sidebar; its route stays `/orgs/{id}/analyze` (`/orgs/{id}`, `/app`, the
   workspace switcher and accepted invites land there).
 
 Screens and what they call:

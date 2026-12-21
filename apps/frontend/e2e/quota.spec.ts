@@ -23,7 +23,9 @@ test("quota exhausted: checks pause, reads stay available, alerts show", async (
   expect(body.code).toBe("quota_exhausted");
   expect(body.request_id).toBeTruthy();
 
-  await page.getByRole("link", { name: "Usage", exact: true }).click();
+  // Usage lives under Settings: open it, then its Usage tab.
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Usage", exact: true }).click();
   await expect(page.getByTestId("checks-remaining")).toHaveText("0");
   await expect(page.getByRole("alert").filter({ hasText: "Quota exhausted" })).toBeVisible();
   // Feed and evidence stay readable.
