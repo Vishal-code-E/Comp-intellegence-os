@@ -1,0 +1,9 @@
+# Uploaded to Vercel: source only. Vercel installs dependencies and builds.
+node_modules
+.next
+.next-*
+test-results
+playwright-report
+blob-report
+.env*
+*.log
