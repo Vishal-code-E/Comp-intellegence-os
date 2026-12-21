@@ -8,9 +8,14 @@ x-python: &python
   env_file:
     - path: apps/backend/.env
       required: false
-  environment:
+  # These win over apps/backend/.env, whose defaults are for running without
+  # Docker: in the stack, checks are queued to the worker and evidence goes to
+  # the volume (./evidence is not writable by the image's non-root user).
+  environment: &python-env
     COMI_DATABASE_URL: postgresql+psycopg://comi:comi@postgres:5432/comi
     COMI_REDIS_URL: redis://redis:6379/0
+    COMI_INLINE_CHECKS: "false"
+    COMI_EVIDENCE_DIR: /data/evidence
   depends_on:
     postgres: {condition: service_healthy}
     redis: {condition: service_healthy}
@@ -50,8 +55,7 @@ services:
   worker:
     <<: *python
     environment:
-      COMI_DATABASE_URL: postgresql+psycopg://comi:comi@postgres:5432/comi
-      COMI_REDIS_URL: redis://redis:6379/0
+      <<: *python-env
       COMI_RENDERER_SOCKET: /run/comi-render/browser.sock
     volumes:
       - evidence:/data/evidence
@@ -84,7 +88,8 @@ services:
 
   beat:
     <<: *python
-    command: ["celery", "-A", "comi_worker.celery_app", "beat", "--loglevel", "INFO"]
+    # The schedule file goes to /tmp: /app is not writable by the non-root user.
+    command: ["celery", "-A", "comi_worker.celery_app", "beat", "--loglevel", "INFO", "--schedule", "/tmp/celerybeat-schedule"]
 
   # Deterministic fixture server for local experiments and benchmarks.
   fixtures:
