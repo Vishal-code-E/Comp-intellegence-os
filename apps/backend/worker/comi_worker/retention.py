@@ -1,0 +1,32 @@
+"""Retention: delete rows nothing reads once they expire or complete, so the
+hot tables (sessions are read on every request) stay small. Evidence,
+observations, audit logs, ledgers and billing records are never pruned here."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+
+from sqlalchemy import delete, or_
+from sqlalchemy.orm import Session
+
+from comi_core.models import AuthSession, DiscoveryJob, IdempotencyKey, Outbox
+from comi_core.settings import Settings
+
+
+def prune(session: Session, now: datetime, s: Settings) -> dict[str, int]:
+    counts: dict[str, int] = {}
+
+    def run(name: str, stmt) -> None:
+        counts[name] = session.execute(stmt).rowcount or 0
+
+    cutoff = now - timedelta(days=s.retention_sessions_days)
+    run("auth_sessions", delete(AuthSession).where(
+        or_(AuthSession.expires_at < cutoff, AuthSession.revoked_at < cutoff)))
+    run("idempotency_keys", delete(IdempotencyKey).where(
+        IdempotencyKey.created_at < now - timedelta(days=s.retention_idempotency_days)))
+    run("outbox", delete(Outbox).where(
+        Outbox.status == "sent", Outbox.created_at < now - timedelta(days=s.retention_outbox_sent_days)))
+    run("discovery_jobs", delete(DiscoveryJob).where(
+        DiscoveryJob.status.in_(("succeeded", "failed")),
+        DiscoveryJob.created_at < now - timedelta(days=s.retention_discovery_jobs_days)))
+    return counts

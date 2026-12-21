@@ -22,6 +22,7 @@ from urllib.parse import urljoin
 import httpx
 
 from comi_core.settings import Settings, get_settings
+from comi_worker.hostlimit import HostLimiter
 from comi_worker.safety import Resolver, UnsafeURLError, VettedDestination, check_url, system_resolver
 
 REDIRECT_CODES = {301, 302, 303, 307, 308}
@@ -103,6 +104,7 @@ class SafeFetcher:
         self.settings = settings or get_settings()
         self.resolver = resolver
         self.sleep = sleep
+        self.host_limiter = HostLimiter(self.settings, sleep=sleep)
         timeout = httpx.Timeout(
             connect=self.settings.connect_timeout_s,
             read=self.settings.read_timeout_s,
@@ -211,6 +213,13 @@ class SafeFetcher:
             if budget is not None and not budget.take():
                 result.error = "request_budget_exhausted"
                 return result
+            if not self.host_limiter.acquire(dest.url.host):
+                # Transient (no status code): fetch() retries with backoff.
+                return FetchResult(
+                    outcome=Outcome.failed, requested_url=url, final_url=current,
+                    http_requests=result.http_requests, bytes_read=result.bytes_read,
+                    redirects=redirects, error="host_rate_limited",
+                )
             result.http_requests += 1
             try:
                 with self.client.stream("GET", target, headers=headers, extensions=extensions) as resp:

@@ -13,7 +13,8 @@ from celery import Celery
 from sqlalchemy import select
 
 from comi_core.db import session_scope
-from comi_core.models import Outbox, utcnow
+from comi_core.models import utcnow
+from comi_core.production import enforce
 from comi_core.settings import get_settings
 from comi_worker import quota
 from comi_worker.evidence import LocalEvidenceStore
@@ -23,12 +24,21 @@ from comi_worker.scheduler import WorkItem, execute, plan_due
 
 log = logging.getLogger(__name__)
 settings = get_settings()
+enforce(settings)
+
+HEARTBEAT_KEY = "comi:heartbeat:scheduler"
 
 app = Celery("comi", broker=settings.redis_url, backend=None)
 app.conf.update(
     task_acks_late=True,  # idempotent tasks: redeliver on worker crash
     task_reject_on_worker_lost=True,
     worker_prefetch_multiplier=1,
+    # With late acks, Redis redelivers a task not acked within this window, so
+    # it must exceed the longest task (fetch time limit below) or tasks run twice.
+    broker_transport_options={"visibility_timeout": 3600},
+    broker_connection_retry_on_startup=True,
+    task_time_limit=600,
+    task_soft_time_limit=540,
     task_default_queue="scheduler",
     task_routes={"comi.fetch_source": {"queue": "http"}, "comi.discover_pages": {"queue": "http"}},
     beat_schedule={
@@ -40,6 +50,7 @@ app.conf.update(
         "reconcile-billing": {"task": "comi.reconcile_billing", "schedule": 3600.0},
         "retry-billing-events": {"task": "comi.retry_billing_events", "schedule": 300.0},
         "cost-alerts": {"task": "comi.cost_alerts", "schedule": 3600.0},
+        "prune-expired": {"task": "comi.prune_expired", "schedule": 86400.0},
     },
 )
 
@@ -58,6 +69,7 @@ def _collectors() -> tuple[SafeFetcher, RobotsPolicy]:
 
 @app.task(name="comi.schedule_tick")
 def schedule_tick() -> int:
+    _heartbeat()
     with session_scope() as session:
         plan = plan_due(session)
     for item in plan.items:
@@ -68,7 +80,17 @@ def schedule_tick() -> int:
     return len(plan.items)
 
 
-@app.task(name="comi.fetch_source", bind=True, max_retries=40)
+def _heartbeat() -> None:
+    """Readiness (/v1/health/ready) reports the scheduler stale when this stops."""
+    try:
+        from comi_core import cache
+
+        cache.backend().set(HEARTBEAT_KEY, str(utcnow().timestamp()), ex=3600)
+    except Exception as exc:  # noqa: BLE001 - monitoring must not stop scheduling
+        log.warning("scheduler heartbeat failed: %s", exc)
+
+
+@app.task(name="comi.fetch_source", bind=True, max_retries=40, soft_time_limit=240, time_limit=300)
 def fetch_source(self, source_id: str, slot_key: str, watch_ids: list[str], reservation_ids: list[str]) -> str:
     fetcher, robots = _collectors()
     item = WorkItem(uuid.UUID(source_id), slot_key, [uuid.UUID(w) for w in watch_ids],
@@ -90,18 +112,22 @@ def discover_pages(job_id: str) -> str:
 
 @app.task(name="comi.relay_outbox")
 def relay_outbox(batch: int = 100) -> int:
-    """Placeholder relay: email/in-app delivery is deferred, so entries are
-    logged and marked sent. Replace with the transactional email provider."""
+    """Deliver pending outbox rows through COMI_OUTBOX_SENDER (see outbox.py)."""
+    from comi_worker.outbox import get_sender, relay
+
     with session_scope() as session:
-        rows = session.execute(
-            select(Outbox).where(Outbox.status == "pending", Outbox.available_at <= utcnow())
-            .order_by(Outbox.created_at).limit(batch).with_for_update(skip_locked=True)
-        ).scalars().all()
-        for row in rows:
-            log.info("outbox %s %s", row.topic, row.payload)
-            row.status = "sent"
-            row.attempts += 1
-        return len(rows)
+        return relay(session, get_sender(settings), utcnow(), batch=batch,
+                     max_attempts=settings.outbox_max_attempts)
+
+
+@app.task(name="comi.prune_expired")
+def prune_expired() -> dict[str, int]:
+    from comi_worker.retention import prune
+
+    with session_scope() as session:
+        counts = prune(session, utcnow(), settings)
+    log.info("pruned %s", counts)
+    return counts
 
 
 @app.task(name="comi.reconcile_reservations")

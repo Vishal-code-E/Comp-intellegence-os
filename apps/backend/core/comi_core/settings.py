@@ -7,6 +7,21 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="COMI_", env_file=".env", extra="ignore")
 
     database_url: str = "postgresql+psycopg://comi:comi@localhost:5432/comi"
+    # "development" (default) or "production". Production refuses to start
+    # with settings that are only safe on a laptop (see comi_core.production).
+    env: str = "development"
+    # Database pool per process and a server-side statement timeout (ms, 0 = off).
+    db_pool_size: int = 10
+    db_max_overflow: int = 20
+    db_pool_timeout_s: int = 10
+    db_pool_recycle_s: int = 1800
+    db_statement_timeout_ms: int = 30_000
+    # Number of trusted reverse proxies in front of the API (Vercel rewrite,
+    # load balancer). With N > 0 the client IP is the Nth address from the
+    # right of X-Forwarded-For; 0 trusts no header and uses the socket peer.
+    trusted_proxy_hops: int = 0
+    # Emit one JSON object per log line (with request IDs) instead of text.
+    log_json: bool = False
     redis_url: str = "redis://localhost:6379/0"
     user_agent: str = "ComiResearchBot/0.1 (+https://example.invalid/bot)"
     evidence_dir: str = "./evidence"
@@ -18,6 +33,22 @@ class Settings(BaseSettings):
     max_redirects: int = 5
     max_retries: int = 2
     renderer_socket: str = ""
+    # Politeness: outbound requests per competitor host, shared by the API
+    # (analyze, discovery) and every worker through rate_limit_storage.
+    # Empty disables the limit.
+    host_fetch_rate: str = "30/minute"
+    # Paste-and-analyze results for links and names are cached (public page
+    # data, shared across organizations) for this many seconds; 0 disables.
+    analyze_cache_ttl_s: int = 900
+    # Outbox delivery: "log" logs and marks messages sent (development only);
+    # "none" keeps them pending until a provider is configured.
+    outbox_sender: str = "log"
+    outbox_max_attempts: int = 8
+    # Retention (days) for rows nothing reads after they expire or complete.
+    retention_sessions_days: int = 30
+    retention_idempotency_days: int = 2
+    retention_outbox_sent_days: int = 30
+    retention_discovery_jobs_days: int = 30
 
     # Comma separated hostnames that may resolve to private IPs.
     # For the deterministic fixture server only; must be empty in production.

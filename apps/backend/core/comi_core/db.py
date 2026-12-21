@@ -14,7 +14,16 @@ _factory: sessionmaker[Session] | None = None
 def get_engine(url: str | None = None) -> Engine:
     global _engine, _factory
     if url is not None or _engine is None:
-        _engine = create_engine(url or get_settings().database_url, pool_pre_ping=True, future=True)
+        s = get_settings()
+        target = url or s.database_url
+        kwargs: dict = {}
+        if target.startswith("postgresql"):
+            kwargs = dict(pool_size=s.db_pool_size, max_overflow=s.db_max_overflow,
+                          pool_timeout=s.db_pool_timeout_s, pool_recycle=s.db_pool_recycle_s)
+            if s.db_statement_timeout_ms > 0:
+                # A runaway query is cancelled by the server instead of holding a connection.
+                kwargs["connect_args"] = {"options": f"-c statement_timeout={s.db_statement_timeout_ms}"}
+        _engine = create_engine(target, pool_pre_ping=True, future=True, **kwargs)
         _factory = sessionmaker(_engine, expire_on_commit=False)
     return _engine
 

@@ -49,7 +49,12 @@ services:
 
   api:
     <<: *python
-    command: ["uvicorn", "comi_api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    # --proxy-headers alone is not enough for rate limits behind the Vercel
+    # rewrite: set COMI_TRUSTED_PROXY_HOPS so the API reads the real client
+    # IP (see ratelimit.client_ip). Two processes so one slow request (an
+    # analyze fetch) cannot stall the rest.
+    command: ["uvicorn", "comi_api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2",
+              "--timeout-keep-alive", "15"]
     ports: ["8000:8000"]
 
   worker:
@@ -60,7 +65,15 @@ services:
     volumes:
       - evidence:/data/evidence
       - render-socket:/run/comi-render:ro
-    command: ["celery", "-A", "comi_worker.celery_app", "worker", "-Q", "http,scheduler", "-c", "4", "--loglevel", "INFO"]
+    # Fetches and discoveries (slow, network bound) on their own worker, so
+    # they cannot starve the scheduler tick, outbox relay and billing jobs.
+    command: ["celery", "-A", "comi_worker.celery_app", "worker", "-Q", "http", "-c", "4",
+              "--max-tasks-per-child", "200", "--loglevel", "INFO"]
+
+  worker-scheduler:
+    <<: *python
+    command: ["celery", "-A", "comi_worker.celery_app", "worker", "-Q", "scheduler", "-c", "2",
+              "--loglevel", "INFO"]
 
   renderer:
     build:
@@ -86,6 +99,7 @@ services:
     tmpfs: ["/tmp:size=128m,mode=1777"]
     volumes: [render-socket:/run/comi-render]
 
+  # Exactly one beat may run per environment: a second one doubles every job.
   beat:
     <<: *python
     # The schedule file goes to /tmp: /app is not writable by the non-root user.

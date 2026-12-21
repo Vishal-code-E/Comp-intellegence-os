@@ -11,6 +11,7 @@
           "health"
         ],
         "summary": "Health",
+        "description": "Liveness: the process answers and reaches the database.",
         "operationId": "health_v1_health_get",
         "responses": {
           "200": {
@@ -24,6 +25,26 @@
                   "type": "object",
                   "title": "Response Health V1 Health Get"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/health/ready": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Ready",
+        "description": "Readiness for uptime monitoring: database, Redis (queue, rate limits)\nand a recent scheduler heartbeat. 503 names what failed.",
+        "operationId": "ready_v1_health_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           }

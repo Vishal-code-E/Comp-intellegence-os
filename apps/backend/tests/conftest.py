@@ -17,6 +17,10 @@ os.environ["COMI_SECRET_KEY"] = "test-secret-key-not-for-production-0123456789"
 os.environ["COMI_ARGON2_TIME_COST"] = "1"
 os.environ["COMI_ARGON2_MEMORY_KIB"] = "1024"
 os.environ["COMI_RATE_LIMIT_STORAGE"] = "memory://"
+# Fixture pages all live on 127.0.0.1; politeness and the analyze cache have their own tests.
+os.environ["COMI_HOST_FETCH_RATE"] = ""
+os.environ["COMI_ANALYZE_CACHE_TTL_S"] = "0"
+os.environ["COMI_ENV"] = "development"
 os.environ["COMI_PUBLIC_API_URL"] = "https://api.comi.test"
 os.environ["COMI_POST_LOGIN_REDIRECT"] = "https://app.comi.test/"
 for _name in ("GOOGLE", "MICROSOFT"):

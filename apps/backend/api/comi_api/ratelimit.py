@@ -43,6 +43,21 @@ def hit(rate: str, *identifiers: str) -> None:
 
 
 def client_ip(request: Request) -> str:
-    # Deployments behind a proxy should run uvicorn with --proxy-headers and a
-    # trusted --forwarded-allow-ips so request.client reflects the real client.
-    return request.client.host if request.client else "unknown"
+    """The caller's address for per-IP limits and session records.
+
+    Behind the Vercel rewrite (and any load balancer) every request arrives
+    from a proxy, so the socket peer is the same for all users and per-IP
+    limits would be shared by everyone. With COMI_TRUSTED_PROXY_HOPS=N the
+    client is the Nth address from the right of X-Forwarded-For: entries to
+    its right were appended by proxies we trust, entries to its left are
+    client-supplied and ignored. With 0 (default) the header is ignored."""
+    peer = request.client.host if request.client else "unknown"
+    hops = get_settings().trusted_proxy_hops
+    if hops <= 0:
+        return peer
+    chain = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+    # The peer itself is the last proxy; it did not list itself in the header.
+    chain.append(peer)
+    if len(chain) <= hops:
+        return chain[0]
+    return chain[-(hops + 1)][:64]
