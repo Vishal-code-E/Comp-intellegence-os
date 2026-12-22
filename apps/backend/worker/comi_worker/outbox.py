@@ -63,7 +63,10 @@ def relay(session: Session, sender: Sender | None, now: datetime, *, batch: int 
     if sender is None:
         return 0
     rows = session.execute(
-        select(Outbox).where(Outbox.status == "pending", Outbox.available_at <= now)
+        # Only complete emails (payload has "to"). Change, usage and billing
+        # events become in-app notifications instead (inbox.py).
+        select(Outbox).where(Outbox.status == "pending", Outbox.available_at <= now,
+                             Outbox.payload.has_key("to"))
         .order_by(Outbox.available_at, Outbox.created_at).limit(batch).with_for_update(skip_locked=True)
     ).scalars().all()
     sent = 0

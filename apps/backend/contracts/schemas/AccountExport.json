@@ -1,0 +1,62 @@
+{
+  "description": "Everything stored about the caller as a person (GDPR access request).",
+  "properties": {
+    "exported_at": {
+      "format": "date-time",
+      "title": "Exported At",
+      "type": "string"
+    },
+    "profile": {
+      "additionalProperties": true,
+      "title": "Profile",
+      "type": "object"
+    },
+    "sign_in_methods": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Sign In Methods",
+      "type": "array"
+    },
+    "memberships": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Memberships",
+      "type": "array"
+    },
+    "sessions": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Sessions",
+      "type": "array"
+    },
+    "saved_changes": {
+      "title": "Saved Changes",
+      "type": "integer"
+    },
+    "audit_events": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Audit Events",
+      "type": "array"
+    }
+  },
+  "required": [
+    "exported_at",
+    "profile",
+    "sign_in_methods",
+    "memberships",
+    "sessions",
+    "saved_changes",
+    "audit_events"
+  ],
+  "title": "AccountExport",
+  "type": "object"
+}

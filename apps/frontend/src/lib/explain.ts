@@ -109,6 +109,16 @@ export function explainError(err: unknown): Explanation {
       return { title: "A workspace needs at least one owner", detail: "Make someone else an owner first." };
     case "invalid_credentials":
       return { title: "Email or password is incorrect", detail: "" };
+    case "invalid_token":
+      return { title: "This link doesn't work anymore", detail: "It may have expired or been used already. Ask for a new one." };
+    case "confirmation_mismatch":
+      return { title: "The confirmation doesn't match", detail: err.message };
+    case "sole_owner": {
+      const names = ((d.workspaces ?? []) as { org_name?: string }[]).map((w) => w.org_name).filter(Boolean).join(", ");
+      return { title: "Some workspaces would be left without an owner", detail: `Make someone else an owner of ${names || "them"} under Team & invites, or delete those workspaces first.` };
+    }
+    case "subscription_active":
+      return { title: "Cancel the subscription first", detail: `${err.message}. Open Billing, then Manage subscription.` };
     case "email_not_verified":
       return { title: "Verify your email first", detail: "Use the link we sent you, then try again." };
     case "staff_only":

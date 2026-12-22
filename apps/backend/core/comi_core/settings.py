@@ -60,6 +60,7 @@ class Settings(BaseSettings):
     retention_idempotency_days: int = 2
     retention_outbox_sent_days: int = 30
     retention_discovery_jobs_days: int = 30
+    retention_notifications_read_days: int = 90
 
     # Comma separated hostnames that may resolve to private IPs.
     # For the deterministic fixture server only; must be empty in production.
@@ -89,6 +90,10 @@ class Settings(BaseSettings):
     session_ttl_hours: int = 24 * 14
     invite_ttl_hours: int = 24 * 7
     email_verify_ttl_hours: int = 48
+    # Password reset links work once, for this long.
+    password_reset_ttl_minutes: int = 60
+    password_reset_rate_per_ip: str = "10/hour"
+    password_reset_rate_per_email: str = "3/hour"
     # argon2id cost (defaults are argon2-cffi's RFC 9106 "low memory" profile).
     argon2_time_cost: int = 3
     argon2_memory_kib: int = 65536

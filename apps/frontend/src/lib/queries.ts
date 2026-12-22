@@ -28,6 +28,7 @@ export const keys = {
   discovery: (id: string, cid: string, job: string | null) => ["org", id, "discovery", cid, job] as const,
   notifications: (id: string) => ["org", id, "notifications"] as const,
   assistant: (id: string) => ["org", id, "assistant"] as const,
+  inbox: (id: string) => ["org", id, "inbox"] as const,
 };
 
 const path = (org_id: string) => ({ params: { path: { org_id } } });
@@ -127,6 +128,95 @@ export function useUpdateProfile() {
       qc.setQueryData(keys.me, me);
       qc.invalidateQueries({ queryKey: ["org"] });
     },
+  });
+}
+
+// ------------------------------------------------------ account lifecycle
+
+export function useForgotPassword() {
+  return useMutation({
+    mutationFn: (email: string) => unwrap(api.POST("/v1/auth/password/forgot", { body: { email } })),
+    meta: { silent: true },
+  });
+}
+
+export function useResetPassword() {
+  return useMutation({
+    mutationFn: (body: Schemas["PasswordResetIn"]) => unwrap(api.POST("/v1/auth/password/reset", { body })),
+    meta: { silent: true },
+  });
+}
+
+export function useChangePassword() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["PasswordChangeIn"]) => unwrap(api.POST("/v1/auth/password/change", { body })),
+    meta: { silent: true },
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.me }),
+  });
+}
+
+export function useDeleteAccount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["AccountDeleteIn"]) => unwrap(api.DELETE("/v1/auth/me", { body })),
+    meta: { silent: true },
+    onSuccess: () => qc.clear(),
+  });
+}
+
+export function useDeleteWorkspace(orgId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (confirm_name: string) =>
+      unwrap(api.DELETE("/v1/orgs/{org_id}", { ...path(orgId), body: { confirm_name } })),
+    meta: { silent: true },
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.me }),
+  });
+}
+
+export function useTransferOwnership(orgId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (user_id: string) =>
+      unwrap(api.POST("/v1/orgs/{org_id}/transfer-ownership", { ...path(orgId), body: { user_id } })),
+    meta: { silent: true },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.me });
+      qc.invalidateQueries({ queryKey: keys.members(orgId) });
+    },
+  });
+}
+
+/** Download everything stored about the signed-in person as a JSON file. */
+export async function downloadAccountExport() {
+  const data = await unwrap(api.GET("/v1/auth/me/export"));
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "compeior-account-export.json";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ------------------------------------------------------- notifications
+
+export function useInbox(orgId: string) {
+  return useQuery({
+    queryKey: keys.inbox(orgId),
+    queryFn: () => unwrap(api.GET("/v1/orgs/{org_id}/inbox", path(orgId))),
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useMarkRead(orgId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids?: string[]) =>
+      unwrap(api.POST("/v1/orgs/{org_id}/inbox/read", { ...path(orgId), body: ids ? { ids } : {} })),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.inbox(orgId) }),
   });
 }
 

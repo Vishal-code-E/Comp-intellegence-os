@@ -98,3 +98,59 @@ def trial_notice(session: Session, sub: Subscription, *, ended: bool) -> int:
         queue(session, topic, f"{topic}:{sub.id}:{sub.current_period_end:%Y%m%d}:{user.id}", user.email, email)
         for _m, user in recipients(session, org.id, Membership.role == "owner")
     )
+
+
+# ------------------------------------------------ account emails
+# These carry a link the person is waiting for, so they are queued whether or
+# not a sender exists yet (unlike dated notices above). Each returns the
+# payload fields to merge into its outbox row.
+
+
+def _simple(subject: str, lines: list[str], url: str, label: str, footer: str) -> dict[str, str]:
+    text = "\n\n".join([*lines, f"{label}: {url}", footer])
+    body = "".join(f'<p style="margin:0 0 14px">{escape(line)}</p>' for line in lines)
+    body += f'<p style="margin:20px 0">{link(url, label)}</p>'
+    return {"subject": subject, "text": text, "html": layout(body, escape(footer))}
+
+
+def verify_email(to: str, token: str, ttl_hours: int) -> dict[str, str]:
+    return {"to": to, **_simple(
+        f"Confirm your {BRAND} email address",
+        [f"Confirm that {to} is your address to finish setting up {BRAND}.",
+         f"The link works for {ttl_hours} hours."],
+        app_url(f"/verify-email?token={token}"), "Confirm email address",
+        "If you did not create an account, ignore this email.")}
+
+
+def invite(to: str, org_name: str, role: str, token: str) -> dict[str, str]:
+    return {"to": to, **_simple(
+        f"You're invited to {org_name} on {BRAND}",
+        [f"You have been invited to join {org_name} on {BRAND} as {role}.",
+         f"{BRAND} tracks competitors' pricing and product pages and tells the team what changed."],
+        app_url(f"/invites/accept?token={token}"), "Accept the invitation",
+        "If you were not expecting this, ignore this email.")}
+
+
+def password_reset(to: str, token: str, ttl_minutes: int) -> dict[str, str]:
+    return {"to": to, **_simple(
+        f"Reset your {BRAND} password",
+        ["Someone asked to reset the password for this account.",
+         f"The link works once, for {ttl_minutes} minutes."],
+        app_url(f"/reset-password?token={token}"), "Choose a new password",
+        "If you did not ask for this, ignore this email: your password stays the same.")}
+
+
+def password_changed(to: str) -> dict[str, str]:
+    return {"to": to, **_simple(
+        f"Your {BRAND} password was changed",
+        ["The password for this account was just changed, and other sign-ins were ended.",
+         "If this was not you, reset your password now and contact support."],
+        app_url("/forgot-password"), "Reset password", "You get this for the security of your account.")}
+
+
+def account_deleted(to: str) -> dict[str, str]:
+    return {"to": to, **_simple(
+        f"Your {BRAND} account was deleted",
+        ["Your account and its personal data were deleted, as you asked.",
+         "Workspaces you shared with others stay with their other owners."],
+        app_url("/"), BRAND, "This is the last email you will get from us for this account.")}

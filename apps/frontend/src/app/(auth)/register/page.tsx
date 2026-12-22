@@ -53,6 +53,10 @@ function RegisterForm() {
               aria-describedby="password-hint" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
           </Field>
           {error && <Alert tone="danger" title={error.title}>{error.detail}</Alert>}
+          <p className="text-[0.84rem] text-steel">
+            By creating an account you agree to the <Link className="font-bold text-cobalt hover:underline" href="/terms">Terms of Service</Link> and
+            the <Link className="font-bold text-cobalt hover:underline" href="/privacy">Privacy Policy</Link>.
+          </p>
           <Button type="submit" size="hero" disabled={register.isPending}>{register.isPending ? "Creating…" : "Create account"}</Button>
         </form>
         <p className="text-center text-steel">

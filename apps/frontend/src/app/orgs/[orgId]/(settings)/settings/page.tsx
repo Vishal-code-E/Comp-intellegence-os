@@ -1,9 +1,9 @@
 "use client";
 import * as React from "react";
 import { toast } from "sonner";
+import { AccountDataActions, DeleteWorkspaceAction, PasswordDialog, TransferOwnershipAction } from "@/components/account/account-sections";
 import { useOrgCtx } from "@/components/shell/org-context";
 import { PageHeader } from "@/components/shell/page-header";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
@@ -107,6 +107,7 @@ export default function SettingsPage() {
   const resend = useResendVerification();
   const leave = useRemoveMember(orgId);
   const [leaving, setLeaving] = React.useState(false);
+  const [changingPassword, setChangingPassword] = React.useState(false);
   const canRename = can(role, "manageTeam", readOnly);
   const u = me.data;
   const err = (e: unknown) => { const x = explainError(e); toast.error(x.title, { description: x.detail }); };
@@ -147,12 +148,12 @@ export default function SettingsPage() {
       {u && (
         <Section id="signin-title" title="Sign-in methods">
           <ul className="overflow-hidden rounded-xl border border-line">
-            {u.has_password && (
-              <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                <span className="font-bold">Email and password</span>
-                <span className="text-[0.86rem] text-steel">Password changes aren&apos;t available in the app yet.</span>
-              </li>
-            )}
+            <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <span className="font-bold">Email and password</span>
+              <Button size="sm" variant="outline" onClick={() => setChangingPassword(true)}>
+                {u.has_password ? "Change password" : "Set a password"}
+              </Button>
+            </li>
             {u.identities.map((i) => (
               <li key={`${i.provider}-${i.email}`} className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3 first:border-0">
                 <span><b>{PROVIDER_LABEL[i.provider] ?? i.provider}</b>{i.email && <span className="text-steel"> · {i.email}</span>}</span>
@@ -160,6 +161,14 @@ export default function SettingsPage() {
               </li>
             ))}
           </ul>
+          <PasswordDialog hasPassword={u.has_password} open={changingPassword} onOpenChange={setChangingPassword} />
+        </Section>
+      )}
+
+      {u && (
+        <Section id="account-data-title" title="Your account"
+          description="Download everything we store about you, or delete your account and personal data.">
+          <AccountDataActions me={u} />
         </Section>
       )}
 
@@ -177,7 +186,17 @@ export default function SettingsPage() {
           </Dialog>
         </Section>
       )}
-      {role === "owner" && <Alert tone="neutral" title="Owners can't leave">Transferring ownership and deleting a workspace aren&apos;t available yet.</Alert>}
+      {role === "owner" && !readOnly && u && (
+        <Section id="transfer-title" title="Transfer ownership"
+          description="Owners can't leave a workspace. Hand it to another member to step down; you stay on as an admin.">
+          <TransferOwnershipAction orgId={orgId} myId={u.id} />
+        </Section>
+      )}
+      {role === "owner" && !readOnly && (
+        <Section id="delete-ws-title" title="Delete workspace" description="Stops every check and removes access for all members.">
+          <DeleteWorkspaceAction orgId={orgId} orgName={orgName} />
+        </Section>
+      )}
     </>
   );
 }

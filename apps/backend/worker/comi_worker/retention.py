@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import delete, or_
 from sqlalchemy.orm import Session
 
-from comi_core.models import AuthSession, DiscoveryJob, IdempotencyKey, Outbox
+from comi_core.models import AuthSession, DiscoveryJob, IdempotencyKey, Notification, Outbox
 from comi_core.settings import Settings
 
 
@@ -29,4 +29,7 @@ def prune(session: Session, now: datetime, s: Settings) -> dict[str, int]:
     run("discovery_jobs", delete(DiscoveryJob).where(
         DiscoveryJob.status.in_(("succeeded", "failed")),
         DiscoveryJob.created_at < now - timedelta(days=s.retention_discovery_jobs_days)))
+    run("notifications", delete(Notification).where(
+        Notification.read_at.is_not(None),
+        Notification.created_at < now - timedelta(days=s.retention_notifications_read_days)))
     return counts

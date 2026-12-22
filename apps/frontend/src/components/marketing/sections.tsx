@@ -86,7 +86,7 @@ export function PlanCards() {
 const FOOTER = [
   { title: "Product", links: [["How it works", "/#how"], ["Use cases", "/#use"], ["Pricing", "/#pricing"]] },
   { title: "Workspace", links: [["Sign in", "/login"], ["Create account", "/register"], ["Your workspaces", "/app"]] },
-  { title: "Support", links: [["Contact us", "/contact"], ["Questions", "/#faq"]] },
+  { title: "Support", links: [["Contact us", "/contact"], ["Questions", "/#faq"], ["Terms of Service", "/terms"], ["Privacy Policy", "/privacy"]] },
 ] as const;
 
 export function SiteFooter() {

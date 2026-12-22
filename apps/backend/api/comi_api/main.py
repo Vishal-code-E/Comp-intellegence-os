@@ -24,8 +24,8 @@ from comi_api import errors, idempotency
 from comi_api.deps import get_session
 from comi_api import billing as billing_gateway
 from comi_api.routes import (
-    admin, analyze, assistant, auth, billing, competitors, events, orgs, research, subscription, support,
-    telemetry, watches, workspace,
+    account, admin, analyze, assistant, auth, billing, competitors, events, orgs, research, subscription, support,
+    inbox, telemetry, watches, workspace,
 )
 from comi_api.routes import metrics as metrics_route
 
@@ -130,6 +130,6 @@ def ready(session: Session = Depends(get_session)):
 # Fail at startup on a live Stripe key or a bad price map, not at the first payment.
 billing_gateway.get_billing()
 
-for module in (auth, orgs, subscription, billing, competitors, watches, events, workspace, analyze, assistant,
-               support, telemetry, metrics_route, admin, research):
+for module in (account, auth, orgs, subscription, billing, competitors, watches, events, workspace, analyze, assistant,
+               support, inbox, telemetry, metrics_route, admin, research):
     app.include_router(module.router)

@@ -1,0 +1,15 @@
+{
+  "properties": {
+    "confirm_name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Confirm Name",
+      "type": "string"
+    }
+  },
+  "required": [
+    "confirm_name"
+  ],
+  "title": "WorkspaceDeleteIn",
+  "type": "object"
+}

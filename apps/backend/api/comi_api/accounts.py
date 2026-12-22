@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from comi_core.models import AuthSession, Outbox, User, UserIdentity, utcnow
 from comi_core.settings import get_settings
+from comi_worker import mail
 from comi_api.errors import ApiError
 from comi_api.oidc import VerifiedIdentity
 from comi_api.ratelimit import client_ip
@@ -67,7 +68,8 @@ def queue_verification_email(db: Session, user: User) -> None:
     token = sign(VERIFY_SALT, {"uid": str(user.id), "email": user.email})
     db.add(Outbox(
         topic="auth.verify_email", dedup_key=f"verify-email:{user.id}:{uuid.uuid4().hex}",
-        payload={"user_id": str(user.id), "email": user.email, "token": token},
+        payload={"user_id": str(user.id), "email": user.email, "token": token,
+                 **mail.verify_email(user.email, token, get_settings().email_verify_ttl_hours)},
     ))
 
 
