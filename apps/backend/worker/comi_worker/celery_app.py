@@ -194,7 +194,7 @@ def retry_billing_events() -> int:
         return 0
     with session_scope() as session:
         gateway.ensure_prices(session)
-        return retry_failed(session, utcnow())
+        return retry_failed(session, utcnow(), gateway.api, live=gateway.live)
 
 
 @app.task(name="comi.cost_alerts")

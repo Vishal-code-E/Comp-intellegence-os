@@ -46,7 +46,7 @@ frontend commands (`npm`) run from `apps/frontend`.
 | Plans, add-ons, effective limits, projected checks, usage alerts, downgrades, browser/cost guardrails | `comi_worker/plans.py`, `projection.py`, `alerts.py`, `lifecycle.py`, `guardrails.py`, `comi_api/routes/subscription.py` |
 | MON-02 page discovery: sitemaps, robots sitemaps, RSS/Atom, navigation, common paths; ranked suggestions with reasons | `discovery.py`, `comi_api/routes/competitors.py` |
 | Browser rendering for JavaScript-only pages: isolated network-less Chromium, per-page limits, browser-seconds budget, per-render ledger | `render.py`, `render_check.py`, `browser_worker.py`, `Dockerfile.renderer` |
-| Billing (Stripe, test mode): hosted Checkout, Customer Portal, add-ons, prorated upgrades, cycle-end downgrades, verified idempotent webhooks, payment grace then paused checks | `comi_worker/billing.py`, `stripe_billing.py`, `comi_api/routes/billing.py` |
+| Billing (Stripe): hosted Checkout, Customer Portal, add-ons, prorated upgrades, cycle-end downgrades, verified idempotent webhooks, payment grace then paused checks | `comi_worker/billing.py`, `stripe_billing.py`, `comi_api/routes/billing.py` |
 | Compeior web app: marketing site and contact form; signed-in app with overview, watchlist and page history, page discovery, change feed and evidence, weekly brief, saved changes, team, usage, billing, audit log, settings | `apps/frontend/src/app`, `src/components/{shell,signals,setup,watch,usage,marketing}` |
 | Paste-and-analyze: one box for a pricing link, a competitor name (name.com/.io/.ai/.co checked in DNS) or pasted pricing text/HTML; plans and plain highlights back at once, then "Track price changes" through the competitor and watch API | `comi_worker/analyze.py`, `comi_api/routes/analyze.py`, web `/orgs/{id}/analyze` |
 | Workspace API for the app: event summary, saved changes, audit log, workspace rename, profile, contact | `comi_api/routes/events.py`, `workspace.py`, `orgs.py`, `auth.py`, `support.py` |
@@ -107,19 +107,21 @@ JavaScript report `render_unavailable` and nothing is charged.
 ### Billing in Stripe test mode (optional)
 
 Billing stays off (503 `billing_not_configured`) until a **test-mode** key is
-set; a live key is refused at startup. In `apps/backend/.env`:
+set. A live key is refused outside production; real payments are covered in
+[docs/going-live.md](docs/going-live.md). In `apps/backend/.env`:
 
 1. `COMI_STRIPE_SECRET_KEY=sk_test_...` (Stripe dashboard, test mode).
-2. Create one recurring monthly price per plan and add-on in Stripe, and map
-   each to its plan or add-on version:
-   `COMI_STRIPE_PRICES=price_..=plan:starter@1,price_..=plan:growth@1,price_..=plan:business@1,price_..=plan:agency@1,price_..=addon:extra_seat@1,price_..=addon:page_slots_25@1,price_..=addon:checks_1000@1`.
-   Entitlements come from the plan/add-on version, never from the price.
-3. Forward webhooks and copy the signing secret it prints into
-   `COMI_STRIPE_WEBHOOK_SECRET`:
-   `stripe listen --forward-to localhost:8001/v1/webhooks/billing --events checkout.session.completed,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed`
-4. In the Customer Portal settings, turn **off** plan switching (keep payment
-   methods, invoices and cancellation), so downgrades go through the app's
-   selection flow.
+2. From `apps/backend`, with the database migrated:
+   `../../.venv/bin/python scripts/stripe_setup.py --apply --write-env .env`.
+   It creates one monthly price per plan and add-on at the price in our
+   database, and Customer Portal settings with plan switching off (downgrades
+   go through the app's selection flow), then sets `COMI_STRIPE_PRICES` and
+   `COMI_STRIPE_PORTAL_CONFIGURATION`. Without `--apply` it only checks. It is
+   safe to run again and stops if a price in Stripe differs from ours.
+3. Forward webhooks to the API (port 8000 with Docker) and put the signing
+   secret it prints into `COMI_STRIPE_WEBHOOK_SECRET`; until that is set,
+   nothing can be bought:
+   `stripe listen --forward-to localhost:8000/v1/webhooks/billing --events checkout.session.completed,checkout.session.expired,invoice.paid,invoice.payment_failed,invoice.voided,charge.refunded,charge.dispute.created,charge.dispute.updated,charge.dispute.closed,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted`
 
 Pay with Stripe's test cards (e.g. `4242 4242 4242 4242`); card details are
 only ever entered on Stripe's pages.
@@ -242,11 +244,12 @@ Contracts: `apps/backend/contracts/comi_contracts/plans.py`.
 
 ### Billing (DEV-05)
 
-Contracts: `plans.py` (`CheckoutIn`, `CheckoutOut`, `AddonPurchaseIn`, `PortalOut`, `WebhookAck`, `BillingInfo`).
+Contracts: `plans.py` (`CheckoutIn`, `CheckoutOut`, `AddonPurchaseIn`, `CheckoutStatusOut`, `PortalOut`, `WebhookAck`, `BillingInfo`).
 
 | Method | Path | Roles |
 |---|---|---|
 | POST | `/v1/orgs/{id}/billing/checkout` | Owner; `{plan_code?, plan_version?, addons?: {code: qty}}` → 202 `redirect` to Stripe Checkout (plan defaults to the current one). 409 `subscription_exists` when a live subscription exists |
+| POST | `/v1/orgs/{id}/billing/checkout/confirm` | Owner; asks Stripe how the workspace's latest checkout ended and applies it → `{status: none\|open\|processing\|complete\|expired}`. Called on return from Checkout |
 | POST | `/v1/orgs/{id}/billing/addons` | Owner; `{code, quantity 1–50}`. Live subscription: 200 `applied` (prorated, paid) or 202 `action_required`; otherwise 202 `redirect` to Checkout for the current plan plus the add-on |
 | POST | `/v1/orgs/{id}/billing/portal` | Owner; Stripe Customer Portal URL (payment method, invoices, cancellation). 409 `no_billing_account` before the first checkout |
 | POST | `/v1/webhooks/billing` | Stripe only; `Stripe-Signature` verified (5-minute replay window) before anything is stored. 400 `invalid_signature`; 200 `{status, outcome, duplicate}`; 500 when stored but not processed (Stripe redelivers) |

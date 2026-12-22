@@ -1,4 +1,4 @@
-"""Stripe billing (test mode): checkout, webhooks, payment grace, upgrades,
+"""Stripe billing: checkout, webhooks, payment grace, upgrades,
 downgrades, add-ons, tenant isolation and the admin margin view.
 
 Stripe's API is replaced by ``FakeStripe``; webhooks are signed with
@@ -21,12 +21,13 @@ from comi_api.billing import get_billing
 from comi_api.main import app
 from comi_core.db import session_scope
 from comi_core.models import (
-    AuditLog, BillingCheckout, BillingEvent, CostAllocation, FetchRun, PlanChange, Subscription, utcnow,
+    AuditLog, BillingCheckout, BillingDispute, BillingEvent, BillingInvoice, CostAllocation, FetchRun, Plan, PlanChange,
+    Subscription, utcnow,
 )
 from comi_worker import billing as domain
 from comi_worker.pipeline import register_source
 from comi_worker.scheduler import plan_due
-from comi_worker.stripe_billing import StripeGateway, build_gateway
+from comi_worker.stripe_billing import StripeGateway, build_gateway, reconcile, retry_failed
 
 from .api_helpers import add_member, create_org, new_client, register
 
@@ -40,10 +41,15 @@ DAY = 86400
 class FakeStripe:
     """In-memory stand-in for the Stripe API calls the gateway makes."""
 
-    def __init__(self) -> None:
+    def __init__(self, live: bool = False) -> None:
+        self.mode = "live" if live else "test"
         self.subs: dict[str, dict] = {}
         self.calls: list[tuple[str, object]] = []
+        self.sessions: dict[str, dict] = {}
+        self.invoices: dict[str, str] = {}  # payment intent -> invoice
+        self.keys: dict[str, str] = {}  # idempotency key -> parameters, as Stripe keeps them
         self.require_action = False
+        self.lose_answer = False  # apply the next update, then fail as if the connection dropped
         self.n = 0
 
     def _next(self, prefix: str) -> str:
@@ -52,8 +58,32 @@ class FakeStripe:
 
     def create_checkout_session(self, params, idempotency_key):
         self.calls.append(("checkout", {**params, "_key": idempotency_key}))
-        sid = self._next("cs_test")
+        sid = self._next(f"cs_{self.mode}")
+        self.sessions[sid] = {"id": sid, "status": "open", "payment_status": "unpaid", "subscription": None,
+                              "customer": None}
         return {"id": sid, "url": f"https://checkout.stripe.test/{sid}"}
+
+    def pay(self, session_id: str, org_id: str, items, sub_id: str = "sub_test_1") -> dict:
+        """The customer pays on the hosted page."""
+        self.subs[sub_id] = sub_obj(sub_id, org_id, items)
+        self.sessions[session_id].update(status="complete", payment_status="paid", subscription=sub_id,
+                                         customer="cus_test_1")
+        return self.sessions[session_id]
+
+    def retrieve_checkout_session(self, session_id):
+        if session_id not in self.sessions:
+            raise domain.BillingError("provider_object_missing", "unknown", 502)
+        return copy.deepcopy(self.sessions[session_id])
+
+    def expire_checkout_session(self, session_id):
+        self.calls.append(("expire", session_id))
+        if self.sessions[session_id]["status"] != "open":
+            raise domain.BillingError("billing_provider_error", "not open", 502)
+        self.sessions[session_id]["status"] = "expired"
+        return copy.deepcopy(self.sessions[session_id])
+
+    def invoice_for_payment(self, payment_intent):
+        return self.invoices.get(payment_intent)
 
     def create_portal_session(self, params):
         self.calls.append(("portal", params))
@@ -64,6 +94,8 @@ class FakeStripe:
 
     def update_subscription(self, subscription_id, params, idempotency_key):
         self.calls.append(("update", params))
+        if self.keys.setdefault(idempotency_key, json.dumps(params, sort_keys=True)) != json.dumps(params, sort_keys=True):
+            raise domain.BillingError("change_already_submitted", "already sent", 409)
         sub = self.subs[subscription_id]
         if self.require_action:
             return {**copy.deepcopy(sub), "pending_update": {"expires_at": 0},
@@ -78,6 +110,9 @@ class FakeStripe:
                     item["quantity"] = change["quantity"]
             else:
                 items.append(_item(change["price"], change["quantity"], sub))
+        if self.lose_answer:
+            self.lose_answer = False
+            raise domain.BillingError("billing_provider_unavailable", "connection lost", 503)
         return copy.deepcopy(sub)
 
     def create_schedule(self, subscription_id):
@@ -191,15 +226,73 @@ def test_webhook_without_provider_is_503(api):
     assert r.status_code == 503 and r.json()["code"] == "billing_not_configured"
 
 
-def test_live_keys_are_refused(api):
-    with pytest.raises(RuntimeError, match="test-mode"):
-        build_gateway(api.model_copy(update={"stripe_secret_key": "sk_live_abc"}))
-    live = event("invoice.paid", {"id": "in_live"})
-    live["livemode"] = True
-    gateway = build_gateway(api.model_copy(update={"stripe_secret_key": "sk_test_x", "stripe_webhook_secret": SECRET,
-                                                   "stripe_prices": PRICES}), api=FakeStripe())
+LIVE = {"env": "production", "stripe_secret_key": "sk_live_abc", "stripe_live_payments": True,
+        "stripe_webhook_secret": SECRET, "stripe_prices": PRICES, "stripe_portal_configuration": "bpc_1",
+        "stripe_tax": "automatic", "stripe_require_terms": True, "app_base_url": "https://compeior.example"}
+
+
+def use_gateway(settings, fake) -> StripeGateway:
+    gateway = build_gateway(settings, api=fake)
     app.dependency_overrides[get_billing] = lambda: gateway
-    assert deliver(live).json()["outcome"] == "live_mode_event"
+    return gateway
+
+
+@pytest.fixture
+def live_stripe(api):
+    fake = FakeStripe(live=True)
+    use_gateway(api.model_copy(update=LIVE), fake)
+    yield fake
+    app.dependency_overrides.pop(get_billing, None)
+
+
+@pytest.mark.parametrize("change", [
+    {"stripe_live_payments": False}, {"env": "development"}, {"stripe_tax": ""}, {"stripe_require_terms": False},
+    {"stripe_portal_configuration": ""}, {"stripe_secret_key": "pk_live_abc"},
+    {"stripe_secret_key": "sk_test_abc"},  # "live" with a test key would hand out plans for test cards
+])
+def test_live_payments_need_the_whole_configuration(api, change):
+    with pytest.raises(RuntimeError):
+        build_gateway(api.model_copy(update={**LIVE, **change}), api=FakeStripe())
+
+
+def test_live_checkout_taxes_asks_consent_and_activates(api, live_stripe):
+    owner = register()
+    org_id = create_org(owner)
+    session_id = checkout(owner, org_id)
+    params = live_stripe.calls[-1][1]
+    assert params["automatic_tax"] == {"enabled": True} and params["tax_id_collection"] == {"enabled": True}
+    assert params["consent_collection"] == {"terms_of_service": "required"}
+    assert "https://compeior.example/refunds" in params["custom_text"]["terms_of_service_acceptance"]["message"]
+    live_stripe.pay(session_id, org_id, [("price_growth", 1)])
+    body = owner.post(f"/v1/orgs/{org_id}/billing/checkout/confirm").json()
+    assert body["status"] == "complete"
+    billing = owner.get(f"/v1/orgs/{org_id}/subscription").json()["billing"]
+    assert billing["test_mode"] is False and billing["tax_added"] is True
+
+    forged = event("customer.subscription.deleted", live_stripe.subs["sub_test_1"])  # livemode false
+    assert deliver(forged).json()["outcome"] == "wrong_mode_event"
+    assert sub_row(org_id).status == "active"
+    real = event("customer.subscription.deleted", {**live_stripe.subs["sub_test_1"], "status": "canceled"},
+                 created=int(time.time()) + 5)
+    assert deliver({**real, "livemode": True}).json()["outcome"] == "synced"
+
+
+def test_a_plan_bought_with_a_test_card_cannot_reach_live(api, fake_stripe):
+    owner = register()
+    org_id = create_org(owner)
+    fake_stripe.pay(checkout(owner, org_id), org_id, [("price_agency", 1)])
+    assert owner.post(f"/v1/orgs/{org_id}/billing/checkout/confirm").json()["status"] == "complete"
+
+    use_gateway(api.model_copy(update=LIVE), FakeStripe(live=True))
+    other = register()
+    r = other.post(f"/v1/orgs/{create_org(other)}/billing/checkout", json={})
+    assert r.status_code == 503 and r.json()["code"] == "billing_mode_mismatch"
+
+
+def test_live_events_are_ignored_in_test_mode(api, fake_stripe):
+    assert deliver({**event("invoice.paid", {"id": "in_live"}), "livemode": True}).json()["outcome"] == "wrong_mode_event"
+    owner = register()
+    checkout(owner, create_org(owner))  # and an ignored one doesn't switch billing off
 
 
 # ------------------------------------------------------ checkout and activation
@@ -219,7 +312,7 @@ def test_checkout_then_webhooks_activate_the_subscription(api, fake_stripe):
     assert params["line_items"] == [{"price": "price_growth", "quantity": 1}, {"price": "price_seat", "quantity": 2}]
     assert params["client_reference_id"] == org_id
     assert params["subscription_data"]["metadata"] == {"org_id": org_id}
-    assert "card" not in json.dumps(params)
+    assert not any("payment_method_data" in k or "number" in k for k in params)  # card details are typed on Stripe
     assert limits(owner, org_id)["seats"] == 3  # nothing changes before payment
 
     session_id = r.json()["checkout_url"].rsplit("/", 1)[1]
@@ -291,6 +384,304 @@ def test_failed_processing_is_stored_and_retried(api, fake_stripe):
     gateway._mapped = False
     assert deliver(ev).json()["outcome"] == "synced"
     assert owner.get(f"/v1/orgs/{org_id}/subscription").json()["plan"]["code"] == "agency"
+
+
+# ------------------------------------------------------ paying safely
+
+
+def checkout(owner, org_id: str, **body):
+    r = owner.post(f"/v1/orgs/{org_id}/billing/checkout", json=body)
+    assert r.status_code == 202, r.json()
+    return r.json()["checkout_url"].rsplit("/", 1)[1]
+
+
+def confirm(owner, org_id: str) -> str:
+    r = owner.post(f"/v1/orgs/{org_id}/billing/checkout/confirm")
+    assert r.status_code == 200, r.json()
+    return r.json()["status"]
+
+
+def test_checkout_session_parameters(api, fake_stripe):
+    owner = register()
+    org_id = create_org(owner)
+    checkout(owner, org_id, plan_code="growth")
+    _, params = fake_stripe.calls[-1]
+    assert params["allowed_payment_method_types"] == ["card"]
+    assert params["billing_address_collection"] == "required"
+    assert params["adaptive_pricing"] == {"enabled": False}
+    assert params["customer_email"] == owner.email
+    assert 1800 < params["expires_at"] - time.time() <= 2100
+    unverified = register(verify=False)
+    checkout(unverified, create_org(unverified))
+    assert "customer_email" not in fake_stripe.calls[-1][1]  # never vouch for an address nobody proved
+
+
+def test_only_one_checkout_can_be_paid(api, fake_stripe):
+    owner = register()
+    org_id = create_org(owner)
+    first = checkout(owner, org_id, plan_code="growth")
+    second = checkout(owner, org_id, plan_code="growth")  # another tab
+    assert fake_stripe.sessions[first]["status"] == "expired" and fake_stripe.sessions[second]["status"] == "open"
+
+    # The second is paid, its webhook has not arrived, and the owner tries again.
+    fake_stripe.pay(second, org_id, [("price_growth", 1)])
+    r = owner.post(f"/v1/orgs/{org_id}/billing/checkout", json={"plan_code": "business"})
+    assert r.status_code == 409 and r.json()["code"] == "checkout_already_paid"
+    sub = owner.get(f"/v1/orgs/{org_id}/subscription").json()  # and the paid plan is on already
+    assert sub["plan"]["code"] == "growth" and sub["billing"]["has_provider_subscription"]
+    assert owner.post(f"/v1/orgs/{org_id}/billing/checkout", json={}).json()["code"] == "subscription_exists"
+
+
+def test_checkout_of_another_stripe_account_does_not_block_paying(api, fake_stripe):
+    owner = register()
+    org_id = create_org(owner)
+    old = checkout(owner, org_id)
+    del fake_stripe.sessions[old]  # the key now belongs to another account
+    checkout(owner, org_id)
+    with session_scope() as db:
+        assert db.execute(select(BillingCheckout.status).where(
+            BillingCheckout.provider_session_id == old)).scalar_one() == "expired"
+
+
+def test_payment_made_while_the_page_is_being_closed(api, fake_stripe, monkeypatch):
+    owner = register()
+    org_id = create_org(owner)
+    sid = checkout(owner, org_id, plan_code="growth")
+    expire = fake_stripe.expire_checkout_session
+
+    def paid_just_before(session_id):
+        fake_stripe.pay(sid, org_id, [("price_growth", 1)])
+        return expire(session_id)
+
+    monkeypatch.setattr(fake_stripe, "expire_checkout_session", paid_just_before)
+    r = owner.post(f"/v1/orgs/{org_id}/billing/checkout", json={"plan_code": "growth"})
+    assert r.json()["code"] == "checkout_already_paid"
+    assert sum(kind == "checkout" for kind, _ in fake_stripe.calls) == 1
+
+
+def test_confirm_applies_a_paid_checkout_before_the_webhook(api, fake_stripe):
+    owner = register()
+    org_id = create_org(owner, seats=3)
+    admin = add_member(owner, org_id, "admin")
+    assert admin.post(f"/v1/orgs/{org_id}/billing/checkout/confirm").status_code == 403
+    assert register().post(f"/v1/orgs/{org_id}/billing/checkout/confirm").status_code == 404
+    assert confirm(owner, org_id) == "none"
+    sid = checkout(owner, org_id, plan_code="growth")
+    assert confirm(owner, org_id) == "open"  # opening ?billing=success by hand grants nothing
+    assert owner.get(f"/v1/orgs/{org_id}/subscription").json()["plan"]["code"] == "starter"
+    fake_stripe.pay(sid, org_id, [("price_growth", 1)])
+    assert confirm(owner, org_id) == "complete"
+    assert owner.get(f"/v1/orgs/{org_id}/subscription").json()["plan"]["code"] == "growth"
+    # The webhooks arrive afterwards and change nothing.
+    late = deliver(event("checkout.session.completed", {**fake_stripe.sessions[sid], "mode": "subscription"}))
+    assert late.json()["outcome"] == "already_completed"
+    assert confirm(owner, org_id) == "complete"
+
+
+def test_missed_checkout_webhook_is_reconciled(api, fake_stripe):
+    owner, other = register(), register()
+    org_id, other_org = create_org(owner), create_org(other)
+    paid, left = checkout(owner, org_id, plan_code="growth"), checkout(other, other_org)
+    fake_stripe.pay(paid, org_id, [("price_growth", 1)])
+    fake_stripe.sessions[left]["status"] = "expired"
+    gateway = app.dependency_overrides[get_billing]()
+    with session_scope() as db:
+        assert reconcile(db, gateway, utcnow()) == 0  # webhooks get a few minutes first
+        assert reconcile(db, gateway, utcnow() + timedelta(minutes=10)) >= 2
+    assert owner.get(f"/v1/orgs/{org_id}/subscription").json()["plan"]["code"] == "growth"
+    with session_scope() as db:
+        assert dict(db.execute(select(BillingCheckout.provider_session_id, BillingCheckout.status)).all()) == {
+            paid: "completed", left: "expired"}
+
+
+def test_expired_and_unpaid_checkout_events(api, fake_stripe):
+    owner = register()
+    org_id = create_org(owner)
+    sid = checkout(owner, org_id)
+    obj = {"id": sid, "mode": "subscription", "subscription": "sub_x", "customer": "cus_x"}
+    assert deliver(event("checkout.session.completed", {**obj, "payment_status": "unpaid"})).json()["outcome"] == "not_paid"
+    assert sub_row(org_id).provider_subscription_id is None
+    assert deliver(event("checkout.session.expired", obj)).json()["outcome"] == "expired"
+    assert confirm(owner, org_id) == "expired"
+
+
+def test_lost_answer_never_adds_an_addon_twice(api, fake_stripe):
+    owner = register()
+    org_id = create_org(owner)
+    go_live(fake_stripe, org_id, "growth")
+    path, key = f"/v1/orgs/{org_id}/billing/addons", {"idempotency-key": "buy-seat-1"}
+    fake_stripe.lose_answer = True  # Stripe applies and charges, the answer is lost
+    r = owner.post(path, json={"code": "extra_seat", "quantity": 1}, headers=key)
+    assert r.status_code == 503 and r.json()["code"] == "billing_provider_unavailable"
+    r = owner.post(path, json={"code": "extra_seat", "quantity": 1}, headers=key)  # the client retries
+    assert r.status_code == 409 and r.json()["code"] == "change_already_submitted"
+    seats = [i["quantity"] for i in fake_stripe.subs["sub_test_1"]["items"]["data"] if i["price"]["id"] == "price_seat"]
+    assert seats == [1]
+    assert limits(owner, org_id)["seats"] == 5 + 1  # and what was paid for is on
+
+
+def test_retired_plan_versions_are_not_sold(api, fake_stripe):
+    owner = register()
+    org_id = create_org(owner)
+    with session_scope() as db:
+        old = db.execute(select(Plan).where(Plan.code == "growth")).scalar_one()
+        columns = {c.name: getattr(old, c.name) for c in Plan.__table__.columns if c.name not in ("id", "created_at")}
+        new = Plan(**{**columns, "version": 2, "price_minor": 5900})
+        db.add(new)
+        db.flush()
+        new_id = new.id
+    try:
+        for path in ("billing/checkout", "subscription/plan-change"):
+            r = owner.post(f"/v1/orgs/{org_id}/{path}", json={"plan_code": "growth", "plan_version": 1})
+            assert r.status_code == 409 and r.json()["code"] == "plan_not_available"
+        assert not fake_stripe.calls
+    finally:
+        with session_scope() as db:  # plans survive the between-test wipe
+            db.delete(db.get(Plan, new_id))
+
+
+def test_nothing_is_sold_without_a_webhook_secret(api, fake_stripe):
+    owner = register()
+    org_id = create_org(owner)
+    gateway = build_gateway(api.model_copy(update={"stripe_secret_key": "sk_test_x", "stripe_webhook_secret": "",
+                                                   "stripe_prices": PRICES}), api=fake_stripe)
+    app.dependency_overrides[get_billing] = lambda: gateway
+    r = owner.post(f"/v1/orgs/{org_id}/billing/checkout", json={})
+    assert r.status_code == 503 and r.json()["code"] == "billing_not_configured" and not fake_stripe.calls
+
+
+def test_webhook_secret_rotation_and_body_limit(api, fake_stripe):
+    gateway = app.dependency_overrides[get_billing]()
+    gateway.settings = gateway.settings.model_copy(update={"stripe_webhook_secret": f"whsec_new, {SECRET}"})
+    ev = event("customer.updated", {"id": "cus_1"})
+    assert deliver(ev).status_code == 200 and deliver(ev, secret="whsec_new").status_code == 200
+    assert deliver(ev, secret="whsec_other").status_code == 400
+    r = new_client().post("/v1/webhooks/billing", content=b"x" * 1_000_001, headers={"stripe-signature": "t=1,v1=x"})
+    assert r.status_code == 413 and r.json()["code"] == "payload_too_large"
+
+
+def test_billing_requests_are_rate_limited(api, fake_stripe, monkeypatch):
+    monkeypatch.setattr(api, "billing_rate_per_org", "2/hour")
+    owner, other = register(), register()
+    org_id, other_org = create_org(owner), create_org(other)
+    path = f"/v1/orgs/{org_id}/billing/checkout"
+    assert [owner.post(path, json={}).status_code for _ in range(3)] == [202, 202, 429]
+    checkout(other, other_org)  # someone else is not affected
+
+
+def test_one_free_trial_at_a_time(api, fake_stripe):
+    owner = register()
+    org_id = create_org(owner)
+    r = owner.post("/v1/orgs", json={"name": "Another free month"})
+    assert r.status_code == 409 and r.json()["code"] == "trial_limit_reached"
+    go_live(fake_stripe, org_id)
+    assert owner.post("/v1/orgs", json={"name": "Second team"}).status_code == 201
+
+
+# ------------------------------------------------- refunds and chargebacks
+
+
+def paid_org(fake: FakeStripe, amount: int = 5390, tax: int = 490):
+    owner = register()
+    org_id = create_org(owner)
+    go_live(fake, org_id)
+    assert deliver(event("invoice.paid", invoice_obj("in_1", "sub_test_1", org_id, amount, tax=tax))).json()["outcome"] == "paid"
+    fake.invoices["pi_1"] = "in_1"
+    return owner, org_id
+
+
+def dispute(status: str, created: int, kind: str = "updated") -> dict:
+    return event(f"charge.dispute.{kind}", {"id": "dp_1", "object": "dispute", "charge": "ch_1", "payment_intent": "pi_1",
+                                            "amount": 5390, "currency": "usd", "reason": "fraudulent", "status": status,
+                                            "created": created}, created=created)
+
+
+def revenue() -> int:
+    with session_scope() as db:
+        return db.execute(select(BillingInvoice.revenue_minor)).scalar_one()
+
+
+def test_chargeback_pauses_checks_and_purchases_until_won(api, fake_stripe):
+    owner, org_id = paid_org(fake_stripe)
+    now = int(time.time())
+    state = lambda: owner.get(f"/v1/orgs/{org_id}/subscription").json()["billing"]  # noqa: E731
+    # A bank inquiry has not moved money: recorded, nothing pauses.
+    assert deliver(dispute("warning_needs_response", now - 50, "created")).json()["outcome"] == "disputed"
+    assert state()["state"] == "ok"
+    assert deliver(dispute("needs_response", now - 40)).json()["outcome"] == "disputed"
+    assert (state()["state"], state()["state_reason"]) == ("paused", "payment_disputed")
+    for path, body in (("billing/addons", {"code": "extra_seat"}), ("subscription/plan-change", {"plan_code": "business"})):
+        r = owner.post(f"/v1/orgs/{org_id}/{path}", json=body)
+        assert r.status_code == 403 and r.json()["code"] == "payment_disputed"
+    assert owner.get(f"/v1/orgs/{org_id}/events").status_code == 200  # data stays readable
+    assert deliver(dispute("won", now - 20, "closed")).json()["outcome"] == "disputed"
+    assert deliver(dispute("needs_response", now - 30)).json()["outcome"] == "stale"  # arrives late
+    assert state()["state"] == "ok" and revenue() == 4900
+    with session_scope() as db:
+        assert db.execute(select(func.count()).select_from(BillingDispute)).scalar_one() == 1
+
+
+def test_lost_chargeback_removes_revenue_and_needs_a_new_subscription(api, fake_stripe):
+    owner, org_id = paid_org(fake_stripe)
+    now = int(time.time())
+    deliver(dispute("needs_response", now - 40, "created"))
+    # Canceling does not get around an open dispute.
+    ended = {**fake_stripe.subs["sub_test_1"], "status": "canceled", "canceled_at": now}
+    deliver(event("customer.subscription.deleted", ended, created=now - 30))
+    r = owner.post(f"/v1/orgs/{org_id}/billing/checkout", json={})
+    assert r.status_code == 403 and r.json()["code"] == "payment_disputed"
+    deliver(dispute("lost", now - 20, "closed"))
+    assert revenue() == 0
+    sid = checkout(owner, org_id, plan_code="growth")  # settled: a new, paid subscription starts clean
+    fake_stripe.pay(sid, org_id, [("price_growth", 1)], sub_id="sub_test_2")
+    assert confirm(owner, org_id) == "complete"
+    assert owner.get(f"/v1/orgs/{org_id}/subscription").json()["billing"]["state"] == "ok"
+
+
+def test_refunds_reduce_revenue_once(api, fake_stripe):
+    _owner, _org = paid_org(fake_stripe)
+    charge = {"id": "ch_1", "object": "charge", "payment_intent": "pi_1", "amount": 5390, "amount_refunded": 2695}
+    assert deliver(event("charge.refunded", charge)).json()["outcome"] == "refunded"
+    assert revenue() == 2450  # half of 49.00, tax excluded
+    assert deliver(event("charge.refunded", charge)).json()["outcome"] == "stale"
+    assert deliver(event("charge.refunded", {**charge, "amount_refunded": 5390})).json()["outcome"] == "refunded"
+    assert revenue() == 0
+    stray = deliver(event("charge.refunded", {**charge, "payment_intent": "pi_other"}))
+    assert stray.json()["outcome"] == "not_an_invoice_payment"
+
+
+def test_dispute_that_cannot_be_placed_fails_and_is_retried(api, fake_stripe):
+    fake_stripe.invoices["pi_1"] = "in_1"
+    r = deliver(dispute("needs_response", int(time.time()) - 10, "created"))
+    assert r.status_code == 500 and r.json()["details"]["outcome"] == "unknown_invoice"
+    owner, org_id = paid_org(fake_stripe)  # the invoice event was late
+    with session_scope() as db:
+        assert retry_failed(db, utcnow(), fake_stripe) == 1
+    assert owner.get(f"/v1/orgs/{org_id}/subscription").json()["billing"]["state_reason"] == "payment_disputed"
+
+
+def test_voided_invoice_ends_the_payment_failure(api, fake_stripe):
+    owner = register()
+    org_id = create_org(owner)
+    go_live(fake_stripe, org_id)
+    inv = invoice_obj("in_r", "sub_test_1", org_id, 4900)
+    deliver(event("invoice.payment_failed", inv, created=int(time.time()) - 20 * DAY))
+    assert owner.get(f"/v1/orgs/{org_id}/subscription").json()["billing"]["state_reason"] == "payment_overdue"
+    assert deliver(event("invoice.voided", inv)).json()["outcome"] == "void"
+    assert owner.get(f"/v1/orgs/{org_id}/subscription").json()["billing"]["state"] == "ok"
+
+
+def test_upgrade_replaces_a_scheduled_downgrade(api, fake_stripe):
+    owner = register()
+    org_id = create_org(owner)
+    go_live(fake_stripe, org_id, "business")
+    path = f"/v1/orgs/{org_id}/subscription/plan-change"
+    assert owner.post(path, json={"plan_code": "growth", "keep_watch_ids": []}).status_code == 201
+    fake_stripe.require_action = True  # the upgrade still has to be paid
+    assert owner.post(path, json={"plan_code": "agency"}).json()["status"] == "action_required"
+    assert fake_stripe.calls[-2] == ("schedule_release", "sub_sched_1")
+    # Stripe no longer has the downgrade, so ours must not run at the period end either.
+    assert owner.get(f"/v1/orgs/{org_id}/subscription").json()["pending_change"] is None
 
 
 # ------------------------------------------------------ payment failure

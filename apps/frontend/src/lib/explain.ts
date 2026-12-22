@@ -87,6 +87,30 @@ export function explainError(err: unknown): Explanation {
       return { title: "This competitor is archived", detail: "Restore it before finding pages." };
     case "billing_paused":
       return { title: "New checks are paused by billing", detail: err.message };
+    case "billing_not_configured":
+    case "price_not_configured":
+    case "billing_mode_mismatch":
+      return { title: "Payments aren't available yet", detail: "Billing isn't fully set up on this server. Nothing was charged." };
+    case "billing_provider_unavailable":
+      return { title: "Stripe can't be reached right now", detail: "Try again in a minute. Trying again is safe: you won't be charged twice." };
+    case "billing_provider_error":
+      return { title: "Stripe couldn't complete that", detail: "Your plan hasn't changed. Try again, or contact support with the request ID." };
+    case "card_declined":
+      return { title: "Your card was declined", detail: "Nothing changed. Update the card under Manage billing, or ask your bank, then try again." };
+    case "change_already_submitted":
+      return { title: "That purchase already went through", detail: "The first try reached Stripe, so it wasn't sent again. Your plan is being refreshed." };
+    case "checkout_already_paid":
+      return { title: "This workspace was just paid for", detail: "Another checkout was completed, so a second one wasn't started. You were charged once." };
+    case "subscription_exists":
+      return { title: "This workspace already has a subscription", detail: "Change the plan or buy add-ons under Billing instead." };
+    case "plan_not_available":
+      return { title: "That plan is no longer sold", detail: "Reload the page to see the current plans." };
+    case "payment_disputed":
+      return { title: "A payment is disputed", detail: "Purchases are on hold until it is resolved. Contact support." };
+    case "unsafe_payment_page":
+      return { title: "We stopped before opening the payment page", detail: err.message };
+    case "trial_limit_reached":
+      return { title: "You already have a workspace on a free trial", detail: "Subscribe it under Billing before you create another." };
     case "discovery_queue_unavailable":
       return DISCOVERY_REASONS.discovery_queue_unavailable;
     case "saved_limit_reached":

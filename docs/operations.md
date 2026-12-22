@@ -67,7 +67,9 @@ after `COMI_OUTBOX_MAX_ATTEMPTS`.
 `comi.prune_expired` runs daily and deletes expired sessions, old
 idempotency keys, delivered outbox rows and finished discovery jobs
 (`COMI_RETENTION_*`). Evidence, observations, audit logs, ledgers and billing
-records are never pruned by it.
+records are never pruned by it; it only clears the stored bodies of handled
+payment webhooks after `COMI_RETENTION_BILLING_PAYLOAD_DAYS` (90), because
+they contain billing names and emails.
 
 ## Logs, errors, metrics and alerts
 

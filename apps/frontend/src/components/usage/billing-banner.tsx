@@ -56,6 +56,14 @@ export function BillingBanner({ billing, orgId, role, readOnly }: {
       </Alert>
     );
   }
+  if (billing.state === "paused" && billing.state_reason === "payment_disputed") {
+    return (
+      <Alert tone="danger" title="New checks are paused" className="sm-no-print">
+        A payment was disputed with the bank. Nothing has been deleted.{" "}
+        <Link href="/contact" className="font-bold underline">Contact support</Link> to resolve it.
+      </Alert>
+    );
+  }
   if (billing.state === "paused") {
     return (
       <Alert tone="danger" title="New checks are paused" className="sm-no-print">

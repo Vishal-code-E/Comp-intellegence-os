@@ -528,6 +528,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/billing/checkout/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Checkout
+         * @description Owner only. Called when the browser returns from hosted checkout: asks
+         *     the provider how the workspace's latest checkout ended and applies it,
+         *     so a late webhook doesn't hold up a paid plan. Nothing in the request is
+         *     trusted; which checkout to look at comes from our records.
+         */
+        post: operations["confirm_checkout_v1_orgs__org_id__billing_checkout_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/billing/addons": {
         parameters: {
             query?: never;
@@ -1372,6 +1395,16 @@ export interface components {
             /** Checkout Available */
             checkout_available: boolean;
             /**
+             * Test Mode
+             * @default false
+             */
+            test_mode?: boolean;
+            /**
+             * Tax Added
+             * @default false
+             */
+            tax_added?: boolean;
+            /**
              * Has Provider Subscription
              * @default false
              */
@@ -1483,6 +1516,19 @@ export interface components {
             status: "redirect" | "action_required" | "applied";
             /** Checkout Url */
             checkout_url?: string | null;
+        };
+        /**
+         * CheckoutStatusOut
+         * @description The workspace's latest checkout, confirmed with the provider. none: no
+         *     checkout was started; open: not paid; processing: paid, the subscription
+         *     is not active yet; complete: the subscription is active; expired.
+         */
+        CheckoutStatusOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "open" | "processing" | "complete" | "expired";
         };
         /** ChecksMeter */
         ChecksMeter: {
@@ -4019,6 +4065,37 @@ export interface operations {
             };
         };
     };
+    confirm_checkout_v1_orgs__org_id__billing_checkout_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     buy_addons_v1_orgs__org_id__billing_addons_post: {
         parameters: {
             query?: never;
@@ -4114,6 +4191,13 @@ export interface operations {
             };
             /** @description signature verification failed */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description body too large to be a provider event */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

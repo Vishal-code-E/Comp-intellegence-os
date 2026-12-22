@@ -35,6 +35,13 @@ export function apiEnv(): Record<string, string> {
     COMI_LOGIN_RATE_PER_IP: "10000/minute",
     COMI_LOGIN_RATE_PER_EMAIL: "10000/minute",
     COMI_MANUAL_CHECK_RATE_PER_WATCH: "10000/hour",
+    // Billing is on, with a key no Stripe account has: specs stub the calls
+    // that would reach Stripe, and the developer's own key is never used.
+    COMI_STRIPE_SECRET_KEY: "sk_test_e2e_not_a_real_key",
+    COMI_STRIPE_WEBHOOK_SECRET: "whsec_e2e_not_a_real_secret",
+    COMI_STRIPE_PRICES: "price_e2e_starter=plan:starter@1,price_e2e_growth=plan:growth@1,price_e2e_seat=addon:extra_seat@1",
+    COMI_STRIPE_PORTAL_CONFIGURATION: "",
+    COMI_TRIAL_ORGS_PER_USER: "1",
     COMI_OIDC_GOOGLE_CLIENT_ID: "",
     COMI_OIDC_GOOGLE_CLIENT_SECRET: "",
     COMI_OIDC_MICROSOFT_CLIENT_ID: "",

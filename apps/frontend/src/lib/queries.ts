@@ -1,5 +1,6 @@
 "use client";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import * as React from "react";
 import { api, ApiError, type Schemas, setCsrfToken, unwrap } from "./api/client";
 import type { paths } from "./api/schema";
 
@@ -171,29 +172,71 @@ export function usePlanChangePreview(orgId: string) {
   });
 }
 
-/** Only https pages are followed (Stripe Checkout, Portal, hosted invoice);
+/** Payment pages are only ever opened on Stripe's own site (Checkout, Portal,
+ * hosted invoice), so nothing can send a paying customer to a look-alike;
  * plain http is allowed for localhost during development. */
 export function isSafeRedirect(url: string): boolean {
   try {
     const u = new URL(url);
-    return u.protocol === "https:" || (u.protocol === "http:" && u.hostname === "localhost");
+    if (u.protocol === "http:") return u.hostname === "localhost";
+    return u.protocol === "https:" && !u.username && !u.password && !u.port
+      && (u.hostname === "stripe.com" || u.hostname.endsWith(".stripe.com"));
   } catch {
     return false;
   }
+}
+
+function openPaymentPage(url: string) {
+  if (!isSafeRedirect(url)) {
+    throw new ApiError(0, "unsafe_payment_page", "The payment page address wasn't Stripe's, so it wasn't opened.", null);
+  }
+  window.location.assign(url);
 }
 
 /** Follow a billing response to the provider's hosted page. Returns true
  * when the browser is leaving. */
 export function followCheckout(result: unknown): boolean {
   const url = (result as { checkout_url?: string | null } | null)?.checkout_url;
-  if (url && isSafeRedirect(url)) {
-    window.location.assign(url);
-    return true;
-  }
-  return false;
+  if (!url) return false;
+  openPaymentPage(url);
+  return true;
 }
 
-function useBillingRefresh(orgId: string) {
+/** An Idempotency-Key per purchase. Until the server gives a definite answer
+ * (success or a 4xx), trying the same purchase again sends the same key, so a
+ * timeout followed by a second click can't charge twice. */
+export class PurchaseKeys {
+  private keys = new Map<string, string>();
+
+  async run<T>(purchase: unknown, send: (key: string) => Promise<T>): Promise<T> {
+    const id = JSON.stringify(purchase);
+    const key = this.keys.get(id) ?? crypto.randomUUID();
+    this.keys.set(id, key);
+    try {
+      const result = await send(key);
+      this.keys.delete(id);
+      return result;
+    } catch (err) {
+      const inDoubt = !(err instanceof ApiError) || err.status === 0 || err.status >= 500 || err.code === "idempotency_in_progress";
+      if (!inDoubt) this.keys.delete(id);
+      throw err;
+    }
+  }
+}
+
+function usePurchaseKeys(): PurchaseKeys {
+  return React.useState(() => new PurchaseKeys())[0];
+}
+
+const withKey = (orgId: string, key: string) => ({ ...path(orgId), headers: { "Idempotency-Key": key } });
+
+/** The purchase went through although its first answer was lost. */
+function alreadyApplied(err: unknown): boolean {
+  return err instanceof ApiError
+    && ["change_already_submitted", "checkout_already_paid", "subscription_exists"].includes(err.code);
+}
+
+export function useBillingRefresh(orgId: string) {
   const qc = useQueryClient();
   return () => {
     qc.invalidateQueries({ queryKey: keys.subscription(orgId) });
@@ -205,34 +248,52 @@ function useBillingRefresh(orgId: string) {
  * now, or a hosted page to finish payment, which this follows. */
 export function useSchedulePlanChange(orgId: string) {
   const refresh = useBillingRefresh(orgId);
+  const keysFor = usePurchaseKeys();
   return useMutation({
-    mutationFn: (body: Schemas["PlanChangeIn"]) =>
-      unwrap(api.POST("/v1/orgs/{org_id}/subscription/plan-change", { ...path(orgId), body })),
+    mutationFn: (body: Schemas["PlanChangeIn"]) => keysFor.run(body, (key) =>
+      unwrap(api.POST("/v1/orgs/{org_id}/subscription/plan-change", { ...withKey(orgId, key), body }))),
     onSuccess: (data) => { if (!followCheckout(data)) refresh(); },
+    onError: (err) => { if (alreadyApplied(err)) refresh(); },
   });
 }
 
 export function useCheckout(orgId: string) {
+  const refresh = useBillingRefresh(orgId);
+  const keysFor = usePurchaseKeys();
   return useMutation({
-    mutationFn: (body: Schemas["CheckoutIn"]) =>
-      unwrap(api.POST("/v1/orgs/{org_id}/billing/checkout", { ...path(orgId), body })),
-    onSuccess: (data) => { followCheckout(data); },
+    mutationFn: async (body: Schemas["CheckoutIn"]) => {
+      const result = await keysFor.run(body, (key) =>
+        unwrap(api.POST("/v1/orgs/{org_id}/billing/checkout", { ...withKey(orgId, key), body })));
+      followCheckout(result); // inside the mutation, so a refused address shows as an error
+      return result;
+    },
+    onError: (err) => { if (alreadyApplied(err)) refresh(); },
+  });
+}
+
+/** Ask the server how the latest checkout ended. The server asks Stripe;
+ * the address the browser came back on proves nothing. */
+export function useConfirmCheckout(orgId: string) {
+  return useMutation({
+    mutationFn: () => unwrap(api.POST("/v1/orgs/{org_id}/billing/checkout/confirm", path(orgId))),
   });
 }
 
 export function useBuyAddon(orgId: string) {
   const refresh = useBillingRefresh(orgId);
+  const keysFor = usePurchaseKeys();
   return useMutation({
-    mutationFn: (body: Schemas["AddonPurchaseIn"]) =>
-      unwrap(api.POST("/v1/orgs/{org_id}/billing/addons", { ...path(orgId), body })),
+    mutationFn: (body: Schemas["AddonPurchaseIn"]) => keysFor.run(body, (key) =>
+      unwrap(api.POST("/v1/orgs/{org_id}/billing/addons", { ...withKey(orgId, key), body }))),
     onSuccess: (data) => { if (!followCheckout(data)) refresh(); },
+    onError: (err) => { if (alreadyApplied(err)) refresh(); },
   });
 }
 
 export function useBillingPortal(orgId: string) {
   return useMutation({
     mutationFn: () => unwrap(api.POST("/v1/orgs/{org_id}/billing/portal", path(orgId))),
-    onSuccess: (data) => { if (isSafeRedirect(data.url)) window.location.assign(data.url); },
+    onSuccess: (data) => openPaymentPage(data.url),
   });
 }
 

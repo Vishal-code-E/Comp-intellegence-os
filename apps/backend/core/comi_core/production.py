@@ -11,9 +11,34 @@ class UnsafeProductionConfig(RuntimeError):
     pass
 
 
+LIVE_KEY_PREFIXES = ("sk_live_", "rk_live_")
+
+
+def live_problems(s: Settings) -> list[str]:
+    """What still stands between a live Stripe key and real money. Checked in
+    every environment, so a live key cannot be used from a laptop."""
+    if not s.stripe_secret_key.startswith(LIVE_KEY_PREFIXES):
+        if s.stripe_live_payments:
+            return ["COMI_STRIPE_LIVE_PAYMENTS is true but COMI_STRIPE_SECRET_KEY is not a live key: "
+                    "customers could subscribe with test cards"]
+        return []
+    out: list[str] = []
+    if not s.stripe_live_payments:
+        out.append("COMI_STRIPE_SECRET_KEY is a live key; set COMI_STRIPE_LIVE_PAYMENTS=true to take real payments")
+    if s.env != "production":
+        out.append("a live Stripe key needs COMI_ENV=production")
+    if not s.stripe_portal_configuration:
+        out.append("COMI_STRIPE_PORTAL_CONFIGURATION must be set with a live key (see scripts/stripe_setup.py)")
+    if not s.stripe_tax:
+        out.append('COMI_STRIPE_TAX must be "automatic" or "none" with a live key (decide with a tax adviser)')
+    if not s.stripe_require_terms:
+        out.append("COMI_STRIPE_REQUIRE_TERMS must be true with a live key")
+    return out
+
+
 def problems(s: Settings) -> list[str]:
     if s.env != "production":
-        return []
+        return live_problems(s)
     out: list[str] = []
     if s.allow_private_hosts.strip():
         out.append("COMI_ALLOW_PRIVATE_HOSTS must be empty (it loosens SSRF protection)")
@@ -36,6 +61,14 @@ def problems(s: Settings) -> list[str]:
         out.append("COMI_DATABASE_URL uses the development credentials")
     if s.admin_token and len(s.admin_token) < 32:
         out.append("COMI_ADMIN_TOKEN must be 32+ characters or empty")
+    if s.stripe_secret_key:
+        secrets = [x.strip() for x in s.stripe_webhook_secret.split(",") if x.strip()]
+        if not secrets or not all(x.startswith("whsec_") for x in secrets):
+            out.append("COMI_STRIPE_WEBHOOK_SECRET must be set (whsec_...) with COMI_STRIPE_SECRET_KEY: "
+                       "payments could not be applied")
+        if not s.stripe_prices.strip():
+            out.append("COMI_STRIPE_PRICES must be set with COMI_STRIPE_SECRET_KEY (see scripts/stripe_setup.py)")
+    out += live_problems(s)
     if s.metrics_token and len(s.metrics_token) < 32:
         out.append("COMI_METRICS_TOKEN must be 32+ characters or empty")
     return out
@@ -44,4 +77,4 @@ def problems(s: Settings) -> list[str]:
 def enforce(s: Settings) -> None:
     found = problems(s)
     if found:
-        raise UnsafeProductionConfig("unsafe production configuration:\n- " + "\n- ".join(found))
+        raise UnsafeProductionConfig("unsafe configuration:\n- " + "\n- ".join(found))

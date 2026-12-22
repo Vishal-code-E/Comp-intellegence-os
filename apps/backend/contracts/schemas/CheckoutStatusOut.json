@@ -1,0 +1,21 @@
+{
+  "description": "The workspace's latest checkout, confirmed with the provider. none: no\ncheckout was started; open: not paid; processing: paid, the subscription\nis not active yet; complete: the subscription is active; expired.",
+  "properties": {
+    "status": {
+      "enum": [
+        "none",
+        "open",
+        "processing",
+        "complete",
+        "expired"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "status"
+  ],
+  "title": "CheckoutStatusOut",
+  "type": "object"
+}

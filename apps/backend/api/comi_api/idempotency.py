@@ -11,7 +11,9 @@ session is recorded per (user, key) before the handler runs:
 
 Responses with status >= 500 are not stored (the record is deleted), so the
 client may retry. Handlers can read ``request.state.idempotency_record_id``
-to name work after this attempt (see manual checks).
+to name work after this attempt (see manual checks), or
+``request.state.idempotency_key_digest``, which stays the same when the client
+retries after a failure, to keep an external side effect from repeating.
 Keys are kept 24 hours. Requests without a valid session or CSRF token pass
 straight through and are rejected by the route itself.
 """
@@ -120,6 +122,8 @@ def install(app: FastAPI) -> None:
         if isinstance(decision, Response):
             return decision
         request.state.idempotency_record_id = decision
+        request.state.idempotency_key_digest = hashlib.sha256(
+            f"{request.url.path}\x1f{key}".encode()).hexdigest()
         try:
             response = await call_next(request)
             content = b"".join([chunk async for chunk in response.body_iterator])

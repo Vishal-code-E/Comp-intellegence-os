@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -60,6 +61,8 @@ class Settings(BaseSettings):
     retention_idempotency_days: int = 2
     retention_outbox_sent_days: int = 30
     retention_discovery_jobs_days: int = 30
+    # Webhook bodies hold billing names and emails; the event row is kept.
+    retention_billing_payload_days: int = 90
 
     # Comma separated hostnames that may resolve to private IPs.
     # For the deterministic fixture server only; must be empty in production.
@@ -133,10 +136,15 @@ class Settings(BaseSettings):
     stuck_reservation_minutes: int = 60
 
     # ------------------------------------------------------ billing (Stripe)
-    # Test mode only: a live key (sk_live_/rk_live_) is refused at startup.
+    # A test-mode key, or a live one (sk_live_/rk_live_), which takes real money
+    # and is refused at startup unless everything in production.live_problems
+    # is in place, starting with the switch below.
+    stripe_live_payments: bool = False
     # Billing is disabled (503 billing_not_configured) while the key is empty.
     stripe_secret_key: str = ""
     # Signing secret of the webhook endpoint (whsec_...) for /v1/webhooks/billing.
+    # Two, comma separated, are accepted while a secret is being rotated.
+    # Without one nothing can be bought: a payment could not be applied.
     stripe_webhook_secret: str = ""
     # Seconds a signed webhook stays acceptable (replay window).
     stripe_webhook_tolerance_seconds: int = 300
@@ -144,6 +152,25 @@ class Settings(BaseSettings):
     #   price_abc=plan:growth@1,price_def=addon:extra_seat@1
     # Entitlements come from the versioned plan/add-on, never from the price.
     stripe_prices: str = ""
+    # Customer Portal configuration (bpc_...) made by scripts/stripe_setup.py:
+    # plan switching off, cancellation at the period end. Empty: the account's
+    # default configuration.
+    stripe_portal_configuration: str = ""
+    # Sales tax and VAT: "automatic" (Stripe Tax adds it at checkout; needs the
+    # account's address and registrations in Stripe) or "none" (a decision that
+    # no tax is due). Live payments need one of the two chosen.
+    stripe_tax: Literal["", "automatic", "none"] = ""
+    # Checkout asks buyers to accept /terms and /refunds. Needs the terms URL
+    # in Stripe's public business details.
+    stripe_require_terms: bool = False
+    # Purchases, plan changes and portal sessions, per organization.
+    billing_rate_per_org: str = "30/hour"
+    # Checking a payment on return from the provider (the page polls).
+    billing_confirm_rate_per_org: str = "120/hour"
+    # Free trials one person may run at a time: with an unpaid trial (running
+    # or ended) in this many workspaces they own, they cannot create another.
+    # 0 = no limit. Not enforced while trials do not expire.
+    trial_orgs_per_user: int = 1
     # Where Checkout and the Customer Portal send the browser back to.
     app_base_url: str = "http://localhost:3000"
     # After a failed renewal payment, checks keep running for this many days;

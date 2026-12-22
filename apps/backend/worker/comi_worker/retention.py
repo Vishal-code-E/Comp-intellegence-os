@@ -1,15 +1,17 @@
 """Retention: delete rows nothing reads once they expire or complete, so the
 hot tables (sessions are read on every request) stay small. Evidence,
-observations, audit logs, ledgers and billing records are never pruned here."""
+observations, audit logs, ledgers and billing records are never pruned here;
+only the stored bodies of handled payment webhooks are cleared (they contain
+billing names and emails)."""
 
 from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, or_
+from sqlalchemy import delete, null, or_, update
 from sqlalchemy.orm import Session
 
-from comi_core.models import AuthSession, DiscoveryJob, IdempotencyKey, Outbox
+from comi_core.models import AuthSession, BillingEvent, DiscoveryJob, IdempotencyKey, Outbox
 from comi_core.settings import Settings
 
 
@@ -29,4 +31,7 @@ def prune(session: Session, now: datetime, s: Settings) -> dict[str, int]:
     run("discovery_jobs", delete(DiscoveryJob).where(
         DiscoveryJob.status.in_(("succeeded", "failed")),
         DiscoveryJob.created_at < now - timedelta(days=s.retention_discovery_jobs_days)))
+    run("billing_payloads", update(BillingEvent).where(
+        BillingEvent.status.in_(("processed", "ignored")), BillingEvent.payload.is_not(None),
+        BillingEvent.received_at < now - timedelta(days=s.retention_billing_payload_days)).values(payload=null()))
     return counts

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { AuthHeading } from "@/components/auth/auth-heading";
 import { Field, Input } from "@/components/ui/input";
 import { explainError } from "@/lib/explain";
+import { LEGAL_READY } from "@/lib/legal";
 import { isPlanCode, planByCode } from "@/lib/plans";
 import { useRegister } from "@/lib/queries";
 
@@ -55,6 +56,12 @@ function RegisterForm() {
           {error && <Alert tone="danger" title={error.title}>{error.detail}</Alert>}
           <Button type="submit" size="hero" disabled={register.isPending}>{register.isPending ? "Creating…" : "Create account"}</Button>
         </form>
+        {LEGAL_READY && (
+          <p className="text-center text-[0.86rem] text-steel">
+            By creating an account you accept the <Link className="font-bold text-cobalt underline" href="/terms">Terms</Link>.
+            The <Link className="font-bold text-cobalt underline" href="/privacy">Privacy Policy</Link> says how we use your data.
+          </p>
+        )}
         <p className="text-center text-steel">
           Already have an account? <Link className="font-bold text-cobalt hover:underline" href="/login">Sign in</Link>
         </p>

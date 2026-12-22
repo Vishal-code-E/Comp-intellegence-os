@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from comi_core import cache
 from comi_core.db import session_scope
-from comi_core.models import AuthSession, IdempotencyKey, Outbox, User, utcnow
+from comi_core.models import AuthSession, BillingEvent, IdempotencyKey, Outbox, User, utcnow
 from comi_core.settings import Settings
 from comi_api.main import app
 from comi_worker.outbox import relay
@@ -77,13 +77,19 @@ def test_prune_removes_only_expired_rows(session, settings):
                       created_at=now - timedelta(days=90))
         pending = Outbox(id=uuid.uuid4(), topic="t", dedup_key="old-pending", payload={},
                          created_at=now - timedelta(days=90))
-        db.add_all([sent, pending])
+        hook = {"provider": "stripe", "event_type": "invoice.paid", "payload": {"customer_email": "a@b.co"},
+                "received_at": now - timedelta(days=120)}
+        handled = BillingEvent(id=uuid.uuid4(), provider_event_id="evt_1", status="processed", **hook)
+        failed = BillingEvent(id=uuid.uuid4(), provider_event_id="evt_2", status="failed", **hook)
+        db.add_all([sent, pending, handled, failed])
     with session_scope() as db:
         counts = prune(db, now, settings)
     assert counts["auth_sessions"] == 1 and counts["idempotency_keys"] == 1 and counts["outbox"] == 1
     with session_scope() as db:
         assert db.execute(select(AuthSession)).scalars().all()  # the live session stays
         assert db.get(Outbox, pending.id) is not None
+        assert db.get(BillingEvent, handled.id).payload is None  # the row stays, the personal data goes
+        assert db.get(BillingEvent, failed.id).payload is not None  # still to be retried
 
 
 class DictCache:

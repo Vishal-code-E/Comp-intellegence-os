@@ -69,6 +69,17 @@ test("contact: fields are labelled and a short message is rejected before sendin
   await expectAccessible(page);
 });
 
+test("legal pages are linked, readable and marked as drafts without company details", async ({ page }) => {
+  await page.goto("/contact");
+  for (const [link, heading] of [["Terms", "Terms of Service"], ["Privacy", "Privacy Policy"], ["Refunds", "Refund and Cancellation Policy"]]) {
+    await page.getByRole("navigation", { name: "Legal" }).getByRole("link", { name: link }).click();
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+    await expect(page.getByText("Draft, not in force.")).toBeVisible();
+    await expectNoHorizontalScroll(page);
+    await expectAccessible(page);
+  }
+});
+
 test("register carries the chosen plan; sign in links back", async ({ page }) => {
   await page.goto("/register?plan=growth");
   await expect(page.getByRole("heading", { level: 1, name: "Create your account" })).toBeVisible();

@@ -409,6 +409,10 @@ class Subscription(Base):
     # payment grace period; after it new checks pause (reads stay available).
     payment_failed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     payment_grace_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Opening time of the oldest chargeback that is open or lost on this
+    # subscription's payments (derived from billing_disputes); while set, new
+    # checks pause and nothing more can be bought on the subscription.
+    disputed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # When the end of a trial without a subscription was recorded (audit and
     # email). Whether checks are paused follows from the period end itself.
     trial_ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -868,6 +872,9 @@ class BillingInvoice(Base):
     currency: Mapped[str] = mapped_column(String(3))
     amount_due_minor: Mapped[int] = mapped_column(BigInteger, default=0)
     amount_paid_minor: Mapped[int] = mapped_column(BigInteger, default=0)
+    tax_minor: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    # Refunded so far; revenue_minor is net of it and of lost disputes.
+    refunded_minor: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     revenue_minor: Mapped[int] = mapped_column(BigInteger, default=0)
     billing_reason: Mapped[str | None] = mapped_column(String(40))
     period_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -880,6 +887,28 @@ class BillingInvoice(Base):
         UniqueConstraint("provider", "provider_invoice_id", name="uq_billing_invoices_provider_invoice"),
         CheckConstraint("status IN ('open', 'failed', 'paid', 'void')", name="status_valid"),
         CheckConstraint("amount_due_minor >= 0 AND amount_paid_minor >= 0", name="amounts_nonnegative"),
+    )
+
+
+class BillingDispute(Base):
+    """A chargeback (or bank inquiry) on one of our invoices, kept as the
+    provider's latest state of it."""
+
+    __tablename__ = "billing_disputes"
+    id: Mapped[uuid.UUID] = _pk()
+    org_id: Mapped[uuid.UUID] = _fk("organizations.id")
+    provider: Mapped[str] = mapped_column(String(40))
+    provider_dispute_id: Mapped[str] = mapped_column(String(200))
+    provider_invoice_id: Mapped[str] = mapped_column(String(200))
+    provider_subscription_id: Mapped[str | None] = mapped_column(String(200))
+    amount_minor: Mapped[int] = mapped_column(BigInteger)
+    currency: Mapped[str] = mapped_column(String(3))
+    reason: Mapped[str | None] = mapped_column(String(80))
+    status: Mapped[str] = mapped_column(String(40))  # the provider's status, as sent
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (
+        UniqueConstraint("provider", "provider_dispute_id", name="uq_billing_disputes_provider_dispute"),
     )
 
 

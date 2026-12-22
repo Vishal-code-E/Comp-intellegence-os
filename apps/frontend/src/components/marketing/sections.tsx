@@ -87,12 +87,13 @@ const FOOTER = [
   { title: "Product", links: [["How it works", "/#how"], ["Use cases", "/#use"], ["Pricing", "/#pricing"]] },
   { title: "Workspace", links: [["Sign in", "/login"], ["Create account", "/register"], ["Your workspaces", "/app"]] },
   { title: "Support", links: [["Contact us", "/contact"], ["Questions", "/#faq"]] },
+  { title: "Legal", links: [["Terms", "/terms"], ["Privacy", "/privacy"], ["Refunds", "/refunds"]] },
 ] as const;
 
 export function SiteFooter() {
   return (
     <footer className="bg-navy pb-9 pt-14 text-white">
-      <div className="mx-auto grid w-[min(var(--page),89%)] gap-10 desk:grid-cols-[minmax(0,1.2fr)_repeat(3,minmax(0,1fr))]">
+      <div className="mx-auto grid w-[min(var(--page),89%)] gap-10 desk:grid-cols-[minmax(0,1.2fr)_repeat(4,minmax(0,1fr))]">
         <div>
           <Link href="/" aria-label="compeior home" className="inline-flex"><Brand tone="dark" className="h-[34px]" /></Link>
           <p className="mt-4 max-w-[280px] text-white/75">Follow pricing changes and check the evidence behind them.</p>

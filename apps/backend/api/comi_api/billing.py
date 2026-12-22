@@ -1,7 +1,7 @@
 """Billing provider seam (spec Section 06 "Billing lifecycle").
 
 Routes talk to a ``BillingGateway``; the Stripe implementation lives in
-``comi_worker.stripe_billing`` (test mode only). With no
+``comi_worker.stripe_billing``. With no
 ``COMI_STRIPE_SECRET_KEY`` the gateway is ``NotConfigured`` and every
 billing action answers 503 ``billing_not_configured``.
 """
@@ -22,10 +22,16 @@ from comi_api.errors import ApiError
 
 class BillingGateway(Protocol):
     name: str | None
+    live: bool  # real money; False in the provider's test mode
+    tax_added: bool  # the provider adds sales tax or VAT to our prices
 
     def start_checkout(self, session: Session, org_id: uuid.UUID, user_id: uuid.UUID | None, plan: Plan,
                        addons: list[tuple[Addon, int]], customer_id: str | None) -> str:
         """Provider-hosted checkout for a new subscription; returns its URL."""
+        ...
+
+    def confirm_checkout(self, session: Session, org_id: uuid.UUID, now: datetime) -> str:
+        """Settle the organization's latest checkout with the provider."""
         ...
 
     def portal_url(self, org_id: uuid.UUID, customer_id: str) -> str: ...
@@ -54,7 +60,8 @@ def _unavailable(*_args, **_kwargs):
 
 class NotConfigured:
     name = None
-    start_checkout = portal_url = upgrade = add_addons = schedule_downgrade = cancel_downgrade = \
+    live = tax_added = False
+    start_checkout = confirm_checkout = portal_url = upgrade = add_addons = schedule_downgrade = cancel_downgrade = \
         verify_webhook = ingest = staticmethod(_unavailable)
 
 

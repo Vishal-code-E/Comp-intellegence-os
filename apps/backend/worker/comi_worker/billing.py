@@ -14,6 +14,9 @@
   grace is derived from the oldest unpaid failed invoice.
 * After a failed payment, checks continue for ``COMI_PAYMENT_GRACE_DAYS``;
   then new checks pause. Reads, data and members are never removed.
+* A chargeback pauses new checks while it is open and after it is lost, and
+  stops further purchases on that subscription. Refunds and lost chargebacks
+  come off the invoice's revenue.
 * Upgrades apply immediately (the provider prorates). Downgrades use the
   Step 2 selection flow and apply at the cycle end.
 """
@@ -25,12 +28,12 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.orm import Session
 
 from comi_core.models import (
-    Addon, AuditLog, BillingCheckout, BillingEvent, BillingInvoice, Entitlement, Organization, Outbox, Plan,
+    Addon, AuditLog, BillingCheckout, BillingDispute, BillingEvent, BillingInvoice, Entitlement, Organization, Outbox, Plan,
     PlanChange, ProviderPrice, Subscription,
 )
 from comi_core.settings import get_settings
@@ -160,6 +163,18 @@ class InvoiceSnapshot:
     org_hint: uuid.UUID | None = None
 
 
+@dataclass
+class DisputeSnapshot:
+    provider: str
+    dispute_id: str
+    invoice_id: str
+    amount_minor: int
+    currency: str
+    reason: str | None
+    status: str  # provider status
+    opened_at: datetime
+
+
 # Provider status -> our subscription status. "incomplete" (first payment
 # not made yet) is not applied at all.
 STATUS_MAP = {
@@ -217,6 +232,10 @@ def _org_subscription(session: Session, org_id: uuid.UUID, lock: bool = False) -
     stmt = (select(Subscription).where(Subscription.org_id == org_id)
             .order_by(Subscription.current_period_start.desc()).limit(1))
     return session.execute(stmt.with_for_update() if lock else stmt).scalar_one_or_none()
+
+
+def org_subscription(session: Session, org_id: uuid.UUID) -> Subscription | None:
+    return _org_subscription(session, org_id)
 
 
 def find_subscription(session: Session, provider: str, provider_sub_id: str | None,
@@ -300,6 +319,7 @@ def sync_subscription(session: Session, snap: SubscriptionSnapshot, as_of: datet
         _emit(session, sub, "billing.subscription_canceled", f"canceled:{snap.subscription_id}",
               {"subscription": snap.subscription_id})
     recompute_dunning(session, sub, as_of)
+    recompute_disputed(session, sub)
     session.flush()
     return "synced"
 
@@ -380,8 +400,8 @@ def record_invoice(session: Session, inv: InvoiceSnapshot, as_of: datetime) -> s
         outcome = "already_paid"  # a late failure for a paid invoice changes nothing
     elif inv.status == "paid":
         row.status, row.paid_at = "paid", as_of
-        row.amount_paid_minor = inv.amount_paid_minor
-        row.revenue_minor = max(0, inv.amount_paid_minor - inv.tax_minor)
+        row.amount_paid_minor, row.tax_minor = inv.amount_paid_minor, inv.tax_minor
+        _set_revenue(session, row)
         outcome = "paid"
     elif inv.status == "failed":
         row.status = "failed"
@@ -424,7 +444,119 @@ def recompute_dunning(session: Session, sub: Subscription, as_of: datetime) -> N
               {"payment_failed_at": before.isoformat() if before else None})
 
 
+# ---------------------------------------------------- refunds, chargebacks
+
+# The bank has taken (or kept) the money. Inquiries ("warning_*") have not
+# moved any money yet and only alert staff.
+OPEN_DISPUTES = ("needs_response", "under_review", "appeal_needs_response", "appeal_under_review")
+BLOCKING_DISPUTES = (*OPEN_DISPUTES, "lost")
+
+
+def _locked_invoice(session: Session, provider: str, invoice_id: str) -> BillingInvoice:
+    """A known invoice, locked after its organization. An unknown one fails
+    the event: it is retried (the invoice event may be late) and then stays
+    failed, which alerts staff, because money moved that we can't place."""
+    match = (BillingInvoice.provider == provider, BillingInvoice.provider_invoice_id == invoice_id)
+    org_id = session.execute(select(BillingInvoice.org_id).where(*match)).scalar_one_or_none()
+    if org_id is None:
+        raise BillingError("unknown_invoice", f"no invoice {invoice_id} is recorded", 422)
+    _lock_org(session, org_id)
+    return session.execute(select(BillingInvoice).where(*match).with_for_update()
+                           .execution_options(populate_existing=True)).scalar_one()
+
+
+def _set_revenue(session: Session, row: BillingInvoice) -> None:
+    """Revenue excludes tax and whatever was refunded or lost to a chargeback
+    (returned money is assumed to carry tax in proportion)."""
+    lost = session.execute(select(func.coalesce(func.sum(BillingDispute.amount_minor), 0)).where(
+        BillingDispute.provider == row.provider, BillingDispute.provider_invoice_id == row.provider_invoice_id,
+        BillingDispute.status == "lost")).scalar_one()
+    paid = row.amount_paid_minor
+    kept = max(0, paid - (row.refunded_minor or 0) - int(lost))
+    row.revenue_minor = max(0, paid - (row.tax_minor or 0)) * kept // paid if paid else 0
+
+
+def record_refund(session: Session, provider: str, invoice_id: str, refunded_minor: int, as_of: datetime) -> str:
+    """``refunded_minor`` is the total refunded so far, so late or repeated
+    events change nothing."""
+    row = _locked_invoice(session, provider, invoice_id)
+    if refunded_minor <= row.refunded_minor:
+        return "stale"
+    row.refunded_minor, row.updated_at = refunded_minor, as_of
+    _set_revenue(session, row)
+    session.add(AuditLog(org_id=row.org_id, action="billing.refunded", target=str(row.id),
+                         details={"refunded_minor": refunded_minor, "currency": row.currency}))
+    session.flush()
+    return "refunded"
+
+
+def record_dispute(session: Session, snap: DisputeSnapshot, as_of: datetime) -> str:
+    invoice = _locked_invoice(session, snap.provider, snap.invoice_id)
+    row = session.execute(select(BillingDispute).where(
+        BillingDispute.provider == snap.provider, BillingDispute.provider_dispute_id == snap.dispute_id)
+    ).scalar_one_or_none()
+    if row is not None and as_of < row.synced_at:
+        return "stale"
+    before = row.status if row is not None else None
+    if row is None:
+        row = BillingDispute(org_id=invoice.org_id, provider=snap.provider, provider_dispute_id=snap.dispute_id,
+                             provider_invoice_id=snap.invoice_id,
+                             provider_subscription_id=invoice.provider_subscription_id, opened_at=snap.opened_at)
+        session.add(row)
+    row.amount_minor, row.currency = snap.amount_minor, snap.currency.upper()[:3]
+    row.reason, row.status, row.synced_at = (snap.reason or "")[:80] or None, snap.status[:40], as_of
+    session.flush()
+    _set_revenue(session, invoice)
+    sub = _org_subscription(session, invoice.org_id, lock=True)
+    if sub is not None:
+        recompute_disputed(session, sub)
+        if before != row.status:
+            _emit(session, sub, "billing.dispute_updated", f"dispute:{snap.dispute_id}:{row.status}",
+                  {"dispute": snap.dispute_id, "status": row.status, "reason": row.reason,
+                   "amount_minor": row.amount_minor, "currency": row.currency})
+    session.flush()
+    return "disputed"
+
+
+def recompute_disputed(session: Session, sub: Subscription) -> None:
+    sub.disputed_at = session.execute(select(func.min(BillingDispute.opened_at)).where(
+        BillingDispute.org_id == sub.org_id, BillingDispute.status.in_(BLOCKING_DISPUTES),
+        BillingDispute.provider_subscription_id == sub.provider_subscription_id)).scalar_one()
+
+
+def ensure_can_buy(session: Session, sub: Subscription) -> None:
+    """Nothing more is sold to an organization while a chargeback is open, or
+    on a subscription whose payment was charged back."""
+    open_dispute = session.execute(select(BillingDispute.id).where(
+        BillingDispute.org_id == sub.org_id, BillingDispute.status.in_(OPEN_DISPUTES)).limit(1)).first()
+    if open_dispute is not None or (sub.disputed_at is not None and has_provider_subscription(sub)):
+        raise BillingError("payment_disputed", "a payment for this workspace is disputed; contact support", 403)
+
+
 # ------------------------------------------------------------- checkouts
+
+
+def locked_checkout(session: Session, provider: str, session_id: str) -> BillingCheckout | None:
+    """One of our checkouts, locked after its organization (the order
+    ``start_checkout`` takes them in)."""
+    match = (BillingCheckout.provider == provider, BillingCheckout.provider_session_id == session_id)
+    org_id = session.execute(select(BillingCheckout.org_id).where(*match)).scalar_one_or_none()
+    if org_id is None:
+        return None
+    _lock_org(session, org_id)
+    return session.execute(select(BillingCheckout).where(*match).with_for_update()
+                           .execution_options(populate_existing=True)).scalar_one()
+
+
+def expire_checkout(session: Session, provider: str, session_id: str) -> str:
+    co = locked_checkout(session, provider, session_id)
+    if co is None:
+        return "unknown_checkout"
+    if co.status != "open":
+        return "stale"
+    co.status = "expired"
+    session.flush()
+    return "expired"
 
 
 def complete_checkout(session: Session, provider: str, session_id: str, provider_sub_id: str | None,
@@ -432,15 +564,12 @@ def complete_checkout(session: Session, provider: str, session_id: str, provider
     """Mark our checkout complete and link the provider IDs, so invoice
     events resolve before the subscription events arrive. Entitlements
     change only through the subscription snapshot (after payment)."""
-    co = session.execute(select(BillingCheckout).where(
-        BillingCheckout.provider == provider, BillingCheckout.provider_session_id == session_id
-    ).with_for_update()).scalar_one_or_none()
+    co = locked_checkout(session, provider, session_id)
     if co is None:
         return "unknown_checkout"
     if co.status == "completed":
         return "already_completed"
     co.status, co.completed_at = "completed", now
-    _lock_org(session, co.org_id)
     sub = _org_subscription(session, co.org_id, lock=True)
     if sub is not None and provider_sub_id and not has_provider_subscription(sub):
         if sub.provider_subscription_id != provider_sub_id:
@@ -470,6 +599,7 @@ class BillingState:
 REASON_TEXT = {
     "payment_failed": "A payment failed. Checks continue until the grace period ends.",
     "payment_overdue": "Checks are paused because a payment is overdue. Your data and history are kept.",
+    "payment_disputed": "Checks are paused because a payment was disputed with the bank. Contact support to resolve it.",
     "trial_ended": "Checks are paused because the free trial ended. Your data and history are kept.",
     "subscription_canceled": "Checks are paused because the subscription was canceled. Your data is kept.",
     "subscription_paused": "Checks are paused because the subscription is paused. Your data is kept.",
@@ -495,6 +625,8 @@ def billing_state(sub: Subscription | None, now: datetime) -> BillingState:
         return BillingState("paused", "subscription_canceled")
     if sub.status == "paused":
         return BillingState("paused", "subscription_paused")
+    if sub.disputed_at is not None:  # no grace: the bank has taken the money back
+        return BillingState("paused", "payment_disputed")
     if sub.payment_failed_at is not None:
         if sub.payment_grace_until is not None and now < sub.payment_grace_until:
             return BillingState("grace", "payment_failed", sub.payment_grace_until)

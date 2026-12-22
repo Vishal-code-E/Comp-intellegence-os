@@ -82,3 +82,8 @@ groups:
         labels: {severity: critical}
         annotations:
           summary: Payment events are stored but not applied, so plans may be wrong.
+      - alert: BillingWebhooksRejected
+        expr: sum(increase(comi_http_requests_total{route="/v1/webhooks/billing",status=~"4..|503"}[15m])) >= 5
+        labels: {severity: warning}
+        annotations:
+          summary: Payment webhooks are refused. Either the signing secret is wrong (customers pay but plans don't change) or someone is probing.

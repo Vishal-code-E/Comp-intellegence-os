@@ -1,7 +1,9 @@
 "use client";
 import { Check } from "lucide-react";
+import { useRouter } from "next/navigation";
 import * as React from "react";
 import type { Schemas } from "@/lib/api/client";
+import { checkoutHref } from "@/lib/checkout";
 import { fmtDate, fmtInterval, fmtMoneyMinor } from "@/lib/format";
 import { useBuyAddon, usePlanChangePreview, usePlans, useSchedulePlanChange } from "@/lib/queries";
 import { can, type Role } from "@/lib/roles";
@@ -22,12 +24,13 @@ function payNote(billing: Schemas["BillingInfo"]): string {
   if (!billing.checkout_available) return NOT_CONFIGURED;
   return billing.has_provider_subscription
     ? "Charged now to the card on file, prorated for the rest of this cycle. Card details stay with Stripe."
-    : "Opens Stripe Checkout (test mode) for your plan. Card details are entered on Stripe, never here.";
+    : "You review the order first, then pay on Stripe. Card details are entered on Stripe, never here.";
 }
 
 export function PlanOptions({ orgId, current, role, readOnly, billing }: {
   orgId: string; current: Schemas["PlanDetail"]; role: Role; readOnly: boolean; billing: Schemas["BillingInfo"];
 }) {
+  const router = useRouter();
   const plans = usePlans();
   const preview = usePlanChangePreview(orgId);
   const schedule = useSchedulePlanChange(orgId);
@@ -81,7 +84,7 @@ export function PlanOptions({ orgId, current, role, readOnly, billing }: {
                   <GatedButton role={role} action="manageBilling" readOnly={readOnly} size="sm" variant="outline"
                     disabled={!billing.checkout_available || buy.isPending} disabledReason={billing.checkout_available ? null : NOT_CONFIGURED}
                     aria-label={`Add ${a.name}`}
-                    onClick={() => buy.mutate({ code: a.code, quantity: 1 }, { onSuccess: applied(a.name), onError: (e) => toastError(e) })}>
+                    onClick={() => !billing.has_provider_subscription ? router.push(checkoutHref(orgId, { plan: current.code, addon: a.code })) : buy.mutate({ code: a.code, quantity: 1 }, { onSuccess: applied(a.name), onError: (e) => toastError(e) })}>
                     Add
                   </GatedButton>
                 </Card></li>
@@ -114,7 +117,7 @@ export function PlanOptions({ orgId, current, role, readOnly, billing }: {
                     {p.kind === "upgrade" ? (
                       <GatedButton role={role} action="changePlan" readOnly={readOnly}
                         disabled={!billing.checkout_available || schedule.isPending} disabledReason={billing.checkout_available ? null : NOT_CONFIGURED}
-                        onClick={() => schedule.mutate({ plan_code: p.to_plan.code }, {
+                        onClick={() => !billing.has_provider_subscription ? router.push(checkoutHref(orgId, { plan: p.to_plan.code })) : schedule.mutate({ plan_code: p.to_plan.code }, {
                           onSuccess: (data) => { applied(p.to_plan.name)(data); setOpen(false); },
                           onError: (e) => toastError(e),
                         })}>
@@ -122,7 +125,7 @@ export function PlanOptions({ orgId, current, role, readOnly, billing }: {
                       </GatedButton>
                     ) : (
                       <GatedButton role={role} action="changePlan" readOnly={readOnly} disabled={schedule.isPending || !can(role, "changePlan")}
-                        onClick={() => schedule.mutate({ plan_code: p.to_plan.code }, { onSuccess: () => setOpen(false) })}>
+                        onClick={() => schedule.mutate({ plan_code: p.to_plan.code }, { onSuccess: () => setOpen(false), onError: (e) => toastError(e) })}>
                         Schedule change
                       </GatedButton>
                     )}

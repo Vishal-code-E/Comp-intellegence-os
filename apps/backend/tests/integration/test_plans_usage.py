@@ -636,6 +636,7 @@ def test_cancel_upgrade_and_rescheduling(api):
 
     class FakeGateway:
         name = "fake"
+        live = tax_added = False
 
         def start_checkout(self, session, org, user, plan, addons, customer_id):
             return f"https://pay.example/{plan.code}"

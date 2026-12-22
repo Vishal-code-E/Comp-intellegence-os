@@ -122,6 +122,8 @@ BillingStateName = Literal["ok", "grace", "paused"]
 class BillingInfo(BaseModel):
     provider: str | None  # None when no payment provider is configured
     checkout_available: bool
+    test_mode: bool = False  # the provider takes test cards only; no real money moves
+    tax_added: bool = False  # sales tax or VAT is added to prices at checkout
     # A live provider subscription exists: upgrades and add-ons change it in
     # place (prorated); otherwise they start a hosted checkout.
     has_provider_subscription: bool = False
@@ -288,6 +290,14 @@ class CheckoutIn(BaseModel):
 class AddonPurchaseIn(BaseModel):
     code: str = Field(min_length=1, max_length=40)
     quantity: int = Field(default=1, ge=1, le=50)
+
+
+class CheckoutStatusOut(BaseModel):
+    """The workspace's latest checkout, confirmed with the provider. none: no
+    checkout was started; open: not paid; processing: paid, the subscription
+    is not active yet; complete: the subscription is active; expired."""
+
+    status: Literal["none", "open", "processing", "complete", "expired"]
 
 
 class PortalOut(BaseModel):

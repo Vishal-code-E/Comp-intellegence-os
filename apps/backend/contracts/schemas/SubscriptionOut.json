@@ -80,6 +80,16 @@
           "title": "Checkout Available",
           "type": "boolean"
         },
+        "test_mode": {
+          "default": false,
+          "title": "Test Mode",
+          "type": "boolean"
+        },
+        "tax_added": {
+          "default": false,
+          "title": "Tax Added",
+          "type": "boolean"
+        },
         "has_provider_subscription": {
           "default": false,
           "title": "Has Provider Subscription",

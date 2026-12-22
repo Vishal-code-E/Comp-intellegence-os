@@ -1399,6 +1399,50 @@
         }
       }
     },
+    "/v1/orgs/{org_id}/billing/checkout/confirm": {
+      "post": {
+        "tags": [
+          "billing"
+        ],
+        "summary": "Confirm Checkout",
+        "description": "Owner only. Called when the browser returns from hosted checkout: asks\nthe provider how the workspace's latest checkout ended and applies it,\nso a late webhook doesn't hold up a paid plan. Nothing in the request is\ntrusted; which checkout to look at comes from our records.",
+        "operationId": "confirm_checkout_v1_orgs__org_id__billing_checkout_confirm_post",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Org Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutStatusOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/orgs/{org_id}/billing/addons": {
       "post": {
         "tags": [
@@ -1528,6 +1572,9 @@
           },
           "400": {
             "description": "signature verification failed"
+          },
+          "413": {
+            "description": "body too large to be a provider event"
           },
           "500": {
             "description": "stored but not processed; the provider retries"
@@ -4121,6 +4168,16 @@
             "type": "boolean",
             "title": "Checkout Available"
           },
+          "test_mode": {
+            "type": "boolean",
+            "title": "Test Mode",
+            "default": false
+          },
+          "tax_added": {
+            "type": "boolean",
+            "title": "Tax Added",
+            "default": false
+          },
           "has_provider_subscription": {
             "type": "boolean",
             "title": "Has Provider Subscription",
@@ -4415,6 +4472,27 @@
         ],
         "title": "CheckoutOut",
         "description": "redirect: open ``checkout_url`` (hosted checkout). action_required:\nthe payment needs the customer; open ``checkout_url`` (hosted invoice).\napplied: paid and in effect now (prorated)."
+      },
+      "CheckoutStatusOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "none",
+              "open",
+              "processing",
+              "complete",
+              "expired"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "CheckoutStatusOut",
+        "description": "The workspace's latest checkout, confirmed with the provider. none: no\ncheckout was started; open: not paid; processing: paid, the subscription\nis not active yet; complete: the subscription is active; expired."
       },
       "ChecksMeter": {
         "properties": {

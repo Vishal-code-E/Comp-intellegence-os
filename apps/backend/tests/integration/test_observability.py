@@ -163,10 +163,8 @@ def test_nothing_is_collected_without_a_token(api):
 
 
 def test_metrics_count_requests_by_route_template(measured):
-    owner = register(label="owner")
-    orgs = [create_org(owner), create_org(owner)]
-    for org in orgs:
-        owner.get(f"/v1/orgs/{org}/watches")
+    for owner in (register(), register()):
+        owner.get(f"/v1/orgs/{create_org(owner)}/watches")
     TestClient(app).get(f"/no-such-page/{uuid.uuid4()}")
     TestClient(app).get("/v1/health/ready")
     text = scrape()

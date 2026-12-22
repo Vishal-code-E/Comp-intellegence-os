@@ -185,14 +185,25 @@ founder/engineering decision.
   check per source at a time) so the budget transaction, which runs on a
   second connection, can insert rows that reference the source.
 
-## Billing (DEV-05, Stripe test mode)
+## Billing (DEV-05, Stripe)
 
 - **Provider seam.** Routes call `BillingGateway`; everything Stripe-specific
   is in `comi_worker/stripe_billing.py`, and the only code that calls Stripe
   is `SdkStripeApi` (the official SDK). Tests swap in a fake API but use the
-  real webhook verification. With no key, billing answers 503; a live key
-  (`sk_live_`/`rk_live_`) stops the API at startup, and live-mode events are
-  ignored.
+  real webhook verification. With no key, billing answers 503.
+- **Live mode** is an explicit choice. A live key starts only with
+  `COMI_STRIPE_LIVE_PAYMENTS=true`, in production, with webhook secret, prices,
+  portal, a tax decision and terms consent (`production.live_problems`). The
+  switch with a test key is refused too, so a site meant to be live cannot
+  hand out plans for test cards.
+- **Test and live never mix.** Events of the other mode are ignored, and a
+  database with billing records of the other mode sells nothing (503
+  `billing_mode_mismatch`): production needs its own database.
+- **Tax** (`COMI_STRIPE_TAX=automatic`): Stripe Tax adds it at checkout and to
+  renewals, and buyers can enter a tax ID. Prices in the app are before tax.
+- **Terms.** Live checkouts require accepting the terms and refund policy,
+  which Stripe records as evidence for disputes. Legal pages stay marked as
+  drafts until the company details are set.
 - **Prices.** `COMI_STRIPE_PRICES` maps each provider price ID to a plan or
   add-on *version*. The mapping is recorded in `provider_prices` and a price
   never changes target, so retired prices keep resolving. An unmapped price
@@ -202,7 +213,10 @@ founder/engineering decision.
   (`billing_events`, unique per event ID, with its body) and processed at
   most once under a row lock; failures are recorded and answered with 500 so
   Stripe redelivers, and `comi.retry_billing_events` retries them.
-  Processing uses only the event body; no API call is needed.
+  Processing uses only the event body; only refunds and chargebacks make an
+  API call, because they name a payment and not its invoice.
+  The route is public, so it reads at most 1 MB. Two signing secrets are
+  accepted during a rotation. Without a secret nothing can be bought.
 - **Order.** Subscription events are applied as whole snapshots and ordered
   by event time (`subscriptions.provider_synced_at`). An older snapshot is
   ignored and a repeat changes nothing. Snapshots read from Stripe's API
@@ -241,12 +255,37 @@ founder/engineering decision.
 - **One live subscription per org.** A second live Stripe subscription for
   the same org is not merged: it is ignored, audited and sent to the outbox
   for staff to resolve.
+- **One payable checkout per org.** Starting a checkout first closes earlier
+  open ones at Stripe (each lives 35 minutes at most). If one was paid in the
+  meantime it is applied and the request answers 409 `checkout_already_paid`.
+- **Returning from Checkout proves nothing.** The page asks
+  `billing/checkout/confirm`; the server looks up its own latest checkout at
+  Stripe. This also covers a late webhook, and `comi.reconcile_billing` settles
+  checkouts whose webhook never came.
+- **Retries cannot charge twice.** The web app sends an `Idempotency-Key` per
+  purchase and keeps it until it gets a definite answer. Stripe's own key is
+  derived from it, so it survives a timeout; if Stripe already did the work,
+  its state is applied and the answer is 409 `change_already_submitted`.
+- **Chargebacks** (`billing_disputes`) pause checks at once, without grace,
+  while open and after they are lost, and block purchases. Winning lifts it;
+  after a loss the subscription must be canceled and bought again. Bank
+  inquiries (`warning_*`) are only recorded. Refunds and lost chargebacks are
+  taken off revenue. One we can't match to an invoice stays a failed event,
+  which alerts staff.
+- **Checkout limits.** Cards and card wallets only (bank debits can bounce
+  days later), full billing address for the bank's address check, no currency
+  conversion, and only the current version of a plan is sold. Purchases are
+  rate limited per org (`COMI_BILLING_RATE_PER_ORG`).
+- **Free trials.** A person can own one unsubscribed trial workspace
+  (`COMI_TRIAL_ORGS_PER_USER`). New email addresses still get around this;
+  stopping that needs email verification before a trial, once email is sent.
 - **Card data** is only entered on Stripe-hosted pages (Checkout, Portal,
   hosted invoice). The API never receives it, and webhook bodies are not
   logged. Stored event bodies do contain the billing email and name that
-  Stripe includes in invoices; their retention is open (below).
-- **Portal.** Its plan switching must be turned off in Stripe settings
-  (README) so downgrades keep the selection flow. Payment methods, invoices
+  Stripe includes in invoices; they are cleared after 90 days
+  (`COMI_RETENTION_BILLING_PAYLOAD_DAYS`).
+- **Portal.** Plan switching is off in the configuration that
+  `scripts/stripe_setup.py` creates, so downgrades keep the selection flow. Payment methods, invoices
   and cancellation stay there.
 - **Not verified against Stripe.** No Stripe test account was available
   while building this, so the request parameters (Checkout, subscription
@@ -383,24 +422,13 @@ real memberships.
 - Password change and reset, ownership transfer, workspace deletion.
 - S3/R2 evidence storage and retention pruning.
 
-## Open before taking real payments (go-live checklist)
+## Open before taking real payments
 
-- **Tax**: no tax handling. Decide on Stripe Tax (or another approach),
-  registrations, and tax IDs on invoices; prices are tax-exclusive today.
-- **Invoicing**: Stripe's invoices and receipts only. No invoices for
-  annual or enterprise contracts, no credit notes, no company details or
-  tax IDs collected.
-- **Refunds and disputes**: not handled. Refunds, credit notes and
-  `charge.dispute.*` events are not processed, and revenue is not reduced
-  by them, so margins would overstate.
-- **Payment fees**: not deducted from revenue in margins.
-- **Billing data retention**: stored webhook bodies contain billing contact
-  details; set a retention period and pruning job.
-- **Go-live steps**: run a full test-mode pass with `stripe listen` and test
-  cards (success, 3-D Secure, failed renewal, recovery, cancellation,
-  downgrade at period end); create live products and prices and map them;
-  configure the live webhook endpoint and secret; turn off portal plan
-  switching; set the dunning (smart retries) and cancellation settings to
-  match the 7-day grace; review terms, refund and cancellation policies;
-  security review of the webhook endpoint; then allow live keys (today they
-  are refused in code).
+The code supports real payments; the steps that need a person (business
+details, tax, legal review, a test-mode pass, switching on) are in
+[going-live.md](going-live.md). Known limits:
+
+- **Invoicing**: Stripe's invoices and receipts only. No annual or enterprise
+  contracts. Credit notes are not processed.
+- **Refunds and disputes** are handled in the Stripe dashboard; the app follows.
+- **Payment fees** are not deducted from revenue in margins.

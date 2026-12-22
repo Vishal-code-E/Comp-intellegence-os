@@ -60,6 +60,27 @@ def test_unsafe_production_config_lists_every_problem():
     assert "COMI_ALLOW_PRIVATE_HOSTS" in str(exc.value) and "COMI_APP_BASE_URL" in str(exc.value)
 
 
+def test_production_refuses_to_take_payments_it_cannot_apply():
+    stripe = {"stripe_secret_key": "sk_test_x", "stripe_prices": "price_1=plan:growth@1"}
+    assert problems(_prod(**stripe, stripe_webhook_secret="whsec_a,whsec_b")) == []
+    assert "COMI_STRIPE_WEBHOOK_SECRET" in problems(_prod(**stripe, stripe_webhook_secret=""))[0]
+    assert "COMI_STRIPE_PRICES" in problems(_prod(stripe_secret_key="sk_test_x", stripe_webhook_secret="whsec_a"))[0]
+
+
+def test_live_payments_are_an_explicit_and_complete_choice():
+    ready = {"stripe_secret_key": "rk_live_x", "stripe_prices": "price_1=plan:growth@1", "stripe_webhook_secret": "whsec_a",
+             "stripe_live_payments": True, "stripe_portal_configuration": "bpc_1", "stripe_tax": "none",
+             "stripe_require_terms": True}
+    assert problems(_prod(**ready)) == []
+    for missing, name in (({"stripe_live_payments": False}, "LIVE_PAYMENTS"), ({"stripe_tax": ""}, "STRIPE_TAX"),
+                          ({"stripe_require_terms": False}, "REQUIRE_TERMS"), ({"stripe_webhook_secret": ""}, "WEBHOOK_SECRET"),
+                          ({"stripe_portal_configuration": ""}, "PORTAL"), ({"stripe_secret_key": "sk_test_x"}, "test cards")):
+        found = problems(_prod(**{**ready, **missing}))
+        assert len(found) == 1 and name in found[0]
+    laptop = Settings(env="development", **ready)
+    assert "COMI_ENV=production" in problems(laptop)[0]
+
+
 def test_host_limiter_waits_then_gives_up():
     slept: list[float] = []
     now = [1000.0]

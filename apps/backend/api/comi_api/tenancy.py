@@ -13,10 +13,12 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from comi_core.models import Invitation, Membership, Organization, Outbox, User, utcnow
+from comi_core.models import (
+    Invitation, Membership, Organization, Outbox, Subscription, User, utcnow,
+)
 from comi_core.settings import get_settings
 from comi_api import entitlements as ent
 from comi_api.deps import ADMIN, OWNER, lock_org
@@ -24,7 +26,29 @@ from comi_api.errors import ApiError, conflict, forbidden, not_found
 from comi_api.security import new_token, normalize_email, token_digest
 
 
+def ensure_trial_available(db: Session, user: User) -> None:
+    """One person cannot keep starting free trials in new workspaces: while
+    they own COMI_TRIAL_ORGS_PER_USER workspaces that never subscribed
+    (trial running or over), they subscribe one before creating another."""
+    settings = get_settings()
+    if settings.trial_orgs_per_user <= 0 or not settings.trial_expiry_enabled:
+        return
+    db.execute(select(User.id).where(User.id == user.id).with_for_update())  # two requests at once
+    trials = db.execute(
+        select(func.count(func.distinct(Subscription.org_id)))
+        .join(Membership, Membership.org_id == Subscription.org_id)
+        .join(Organization, Organization.id == Subscription.org_id)
+        .where(Membership.user_id == user.id, Membership.role == OWNER, Organization.status == "active",
+               Subscription.status == "trialing", Subscription.provider_subscription_id.is_(None))
+    ).scalar_one()
+    if trials >= settings.trial_orgs_per_user:
+        raise ApiError(409, "trial_limit_reached",
+                       "you already have a workspace on a free trial; subscribe it before creating another",
+                       {"limit": settings.trial_orgs_per_user})
+
+
 def create_org(db: Session, user: User, name: str) -> Organization:
+    ensure_trial_available(db, user)
     now = utcnow()
     org = Organization(name=name.strip())
     db.add(org)

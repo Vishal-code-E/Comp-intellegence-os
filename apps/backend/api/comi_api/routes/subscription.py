@@ -24,7 +24,9 @@ from comi_worker import guardrails, lifecycle, plans, projection
 from comi_worker.projection import PROJECTED_STATES, Schedule, checks_in
 from comi_api import entitlements as ent
 from comi_api.billing import BillingGateway, get_billing
-from comi_api.routes.billing import api_error, billing_info, checkout_response, lock_subscription, request_key
+from comi_api.routes.billing import (
+    api_error, billing_info, checkout_response, ensure_on_sale, limit_purchases, lock_subscription, request_key,
+)
 from comi_worker import billing as billing_domain
 from comi_worker.billing import BillingError
 from comi_api.deps import (
@@ -160,15 +162,18 @@ def change_plan(body: PlanChangeIn, request: Request, ctx: OrgContext = Depends(
     with a hosted invoice to pay); otherwise 202 ``redirect`` to hosted
     checkout. 503 when no payment provider is configured."""
     now = utcnow()
+    limit_purchases(ctx.org_id)
     target = _target_plan(db, body)
     found = ent.current_subscription(db, ctx.org_id, now)
     if found is None:
         raise not_found("subscription")
+    ensure_on_sale(db, target, found[1].id)
     if lifecycle.is_upgrade(found[1], target):
         sub = lock_subscription(db, ctx.org_id)
         try:
+            billing_domain.ensure_can_buy(db, sub)
             if billing_domain.has_provider_subscription(sub):
-                result = billing.upgrade(db, sub, target, now, request_key(request))
+                result = billing.upgrade(db, sub, target, now, request_key(request, ctx.user_id))
             else:
                 result = {"status": "redirect", "url": billing.start_checkout(
                     db, ctx.org_id, ctx.user_id, target, [], sub.provider_customer_id)}

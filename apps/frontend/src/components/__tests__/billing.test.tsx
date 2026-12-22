@@ -6,6 +6,8 @@ import { isSafeRedirect } from "@/lib/queries";
 import { BillingBanner } from "../usage/billing-banner";
 import { PlanOptions } from "../usage/plan-options";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
 const OK: Schemas["BillingInfo"] = {
   provider: "stripe", checkout_available: true, has_provider_subscription: true, portal_available: true,
   state: "ok", state_reason: null, state_message: null, payment_failed_at: null, payment_grace_until: null,
@@ -66,7 +68,13 @@ describe("BillingBanner for trials", () => {
 describe("isSafeRedirect", () => {
   it.each([
     ["https://checkout.stripe.com/c/pay/cs_test_1", true],
+    ["https://billing.stripe.com/p/session/test_1", true],
+    ["https://invoice.stripe.com/i/acct_1/test_1", true],
     ["http://localhost:3000/orgs/x/usage", true],
+    ["https://checkout-stripe.com/c/pay/cs_test_1", false],
+    ["https://stripe.com.evil.example/pay", false],
+    ["https://checkout.stripe.com@evil.example/pay", false],
+    ["http://checkout.stripe.com/c/pay/cs_test_1", false],
     ["http://evil.example/pay", false],
     ["javascript:alert(1)", false],
     ["not a url", false],

@@ -21,6 +21,9 @@ os.environ["COMI_RATE_LIMIT_STORAGE"] = "memory://"
 os.environ["COMI_HOST_FETCH_RATE"] = ""
 os.environ["COMI_ANALYZE_CACHE_TTL_S"] = "0"
 os.environ["COMI_ENV"] = "development"
+# Never the developer's Stripe account: billing tests configure a fake.
+for _name in ("SECRET_KEY", "WEBHOOK_SECRET", "PRICES", "PORTAL_CONFIGURATION"):
+    os.environ[f"COMI_STRIPE_{_name}"] = ""
 os.environ["COMI_SENTRY_DSN"] = ""
 os.environ["COMI_METRICS_TOKEN"] = ""
 os.environ["COMI_PUBLIC_API_URL"] = "https://api.comi.test"
