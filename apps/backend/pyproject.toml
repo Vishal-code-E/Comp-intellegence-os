@@ -20,6 +20,9 @@ dependencies = [
   "pydantic-settings>=2.3",
   "celery>=5.4",
   "redis>=5",
+  # Observability: GET /metrics, and error tracking when COMI_SENTRY_DSN is set
+  "prometheus-client>=0.22",
+  "sentry-sdk>=3.1,<4",
   # DEV-01 auth
   "authlib>=1.9",
   "httpx2>=2.18",

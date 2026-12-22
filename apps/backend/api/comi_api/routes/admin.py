@@ -258,17 +258,21 @@ def in_window_runs(since):
     return FetchRun.started_at >= since
 
 
+def count_overdue_watches(db: Session, now) -> int:
+    return db.execute(
+        select(func.count()).select_from(Watch).join(PublicSource, PublicSource.id == Watch.source_id)
+        .where(Watch.status.in_(SCHEDULABLE), PublicSource.policy_status == "approved",
+               Watch.next_due_at <= now - timedelta(seconds=OVERDUE_GRACE_S))
+    ).scalar_one()
+
+
 def _queue(db: Session, now) -> QueueHealth:
     due = (select(func.count(), func.min(Watch.next_due_at))
            .join(PublicSource, PublicSource.id == Watch.source_id)
            .where(Watch.status.in_(SCHEDULABLE), PublicSource.policy_status == "approved",
                   Watch.next_due_at <= now))
     due_now, oldest_due = db.execute(due).one()
-    overdue = db.execute(
-        select(func.count()).select_from(Watch).join(PublicSource, PublicSource.id == Watch.source_id)
-        .where(Watch.status.in_(SCHEDULABLE), PublicSource.policy_status == "approved",
-               Watch.next_due_at <= now - timedelta(seconds=OVERDUE_GRACE_S))
-    ).scalar_one()
+    overdue = count_overdue_watches(db, now)
     stuck_cutoff = now - timedelta(minutes=get_settings().stuck_reservation_minutes)
     open_res, oldest_res, stuck = db.execute(
         select(func.count(), func.min(QuotaReservation.created_at),

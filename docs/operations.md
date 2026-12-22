@@ -34,9 +34,9 @@ users.
 
 - `GET /v1/health`: liveness (process up, database reachable). Use for the
   host's restart probe.
-- `GET /v1/health/ready`: database, Redis and the scheduler heartbeat
-  (Beat ticks every 60 s; stale after 180 s). Returns 503 with the failing
-  check. Point the uptime monitor here.
+- `GET /v1/health/ready`: database, Redis, the scheduler and the page check
+  worker. Returns 503 with the failing check. Point the uptime monitor here.
+  What each check means is in [observability.md](observability.md).
 
 ## Limits and caching
 
@@ -64,7 +64,6 @@ idempotency keys, delivered outbox rows and finished discovery jobs
 (`COMI_RETENTION_*`). Evidence, observations, audit logs, ledgers and billing
 records are never pruned by it.
 
-## Logs
+## Logs, errors, metrics and alerts
 
-`COMI_LOG_JSON=true` makes the API log one JSON object per line with the
-request ID (also returned as `x-request-id`).
+See [observability.md](observability.md).

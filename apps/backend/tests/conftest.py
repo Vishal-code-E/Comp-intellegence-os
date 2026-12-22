@@ -21,6 +21,8 @@ os.environ["COMI_RATE_LIMIT_STORAGE"] = "memory://"
 os.environ["COMI_HOST_FETCH_RATE"] = ""
 os.environ["COMI_ANALYZE_CACHE_TTL_S"] = "0"
 os.environ["COMI_ENV"] = "development"
+os.environ["COMI_SENTRY_DSN"] = ""
+os.environ["COMI_METRICS_TOKEN"] = ""
 os.environ["COMI_PUBLIC_API_URL"] = "https://api.comi.test"
 os.environ["COMI_POST_LOGIN_REDIRECT"] = "https://app.comi.test/"
 for _name in ("GOOGLE", "MICROSOFT"):

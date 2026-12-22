@@ -12,11 +12,12 @@ import uuid
 from celery import Celery
 from sqlalchemy import select
 
+from comi_core import heartbeat, metrics
 from comi_core.db import session_scope
 from comi_core.models import utcnow
 from comi_core.production import enforce
 from comi_core.settings import get_settings
-from comi_worker import quota
+from comi_worker import quota, telemetry  # noqa: F401 - telemetry connects its signals
 from comi_worker.evidence import LocalEvidenceStore
 from comi_worker.fetch import SafeFetcher
 from comi_worker.robots import RobotsPolicy
@@ -25,8 +26,6 @@ from comi_worker.scheduler import WorkItem, execute, plan_due
 log = logging.getLogger(__name__)
 settings = get_settings()
 enforce(settings)
-
-HEARTBEAT_KEY = "comi:heartbeat:scheduler"
 
 app = Celery("comi", broker=settings.redis_url, backend=None)
 app.conf.update(
@@ -40,9 +39,13 @@ app.conf.update(
     task_time_limit=600,
     task_soft_time_limit=540,
     task_default_queue="scheduler",
-    task_routes={"comi.fetch_source": {"queue": "http"}, "comi.discover_pages": {"queue": "http"}},
+    task_routes={"comi.fetch_source": {"queue": "http"}, "comi.discover_pages": {"queue": "http"},
+                 "comi.http_heartbeat": {"queue": "http"}},
     beat_schedule={
         "schedule-tick": {"task": "comi.schedule_tick", "schedule": 60.0},
+        # Waits in the same queue as page checks, so it goes stale when that queue is stuck.
+        "http-heartbeat": {"task": "comi.http_heartbeat", "schedule": 60.0,
+                           "options": {"expires": heartbeat.HTTP_CANARY_EXPIRES_S}},
         "relay-outbox": {"task": "comi.relay_outbox", "schedule": 30.0},
         "reconcile-reservations": {"task": "comi.reconcile_reservations", "schedule": 900.0},
         "expire-invitations": {"task": "comi.expire_invitations", "schedule": 900.0},
@@ -69,7 +72,7 @@ def _collectors() -> tuple[SafeFetcher, RobotsPolicy]:
 
 @app.task(name="comi.schedule_tick")
 def schedule_tick() -> int:
-    _heartbeat()
+    heartbeat.beat("scheduler")
     with session_scope() as session:
         plan = plan_due(session)
     for item in plan.items:
@@ -80,14 +83,9 @@ def schedule_tick() -> int:
     return len(plan.items)
 
 
-def _heartbeat() -> None:
-    """Readiness (/v1/health/ready) reports the scheduler stale when this stops."""
-    try:
-        from comi_core import cache
-
-        cache.backend().set(HEARTBEAT_KEY, str(utcnow().timestamp()), ex=3600)
-    except Exception as exc:  # noqa: BLE001 - monitoring must not stop scheduling
-        log.warning("scheduler heartbeat failed: %s", exc)
+@app.task(name="comi.http_heartbeat")
+def http_heartbeat() -> None:
+    heartbeat.beat("http_worker")
 
 
 @app.task(name="comi.fetch_source", bind=True, max_retries=40, soft_time_limit=240, time_limit=300)
@@ -100,6 +98,7 @@ def fetch_source(self, source_id: str, slot_key: str, watch_ids: list[str], rese
         outcome = execute(session, item, fetcher, robots, LocalEvidenceStore(settings.evidence_dir), owner=owner)
     if outcome.status == "leased":
         raise self.retry(countdown=10)
+    metrics.inc("comi_checks", outcome="empty" if outcome.note == "extraction_empty" else outcome.status)
     return outcome.status
 
 

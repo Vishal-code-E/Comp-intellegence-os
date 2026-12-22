@@ -36,6 +36,8 @@ def problems(s: Settings) -> list[str]:
         out.append("COMI_DATABASE_URL uses the development credentials")
     if s.admin_token and len(s.admin_token) < 32:
         out.append("COMI_ADMIN_TOKEN must be 32+ characters or empty")
+    if s.metrics_token and len(s.metrics_token) < 32:
+        out.append("COMI_METRICS_TOKEN must be 32+ characters or empty")
     return out
 
 

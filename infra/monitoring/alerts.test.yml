@@ -1,0 +1,56 @@
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: a healthy, quiet deployment raises nothing
+    interval: 1m
+    input_series:
+      - {series: 'up{job="comi"}', values: '1x60'}
+      - {series: 'comi_database_up', values: '1x60'}
+      - {series: 'comi_redis_up', values: '1x60'}
+      - {series: 'comi_heartbeat_age_seconds{process="scheduler"}', values: '30x60'}
+      - {series: 'comi_heartbeat_age_seconds{process="http_worker"}', values: '30x60'}
+      - {series: 'comi_queue_depth{queue="http"}', values: '0 80 0 0x60'}
+      - {series: 'comi_http_requests_total{route="/a",status="200"}', values: '0+1x60'}
+      - {series: 'comi_http_requests_total{route="/a",status="500"}', values: '0 0 1x60'}
+      - {series: 'comi_outbox_messages{status="dead"}', values: '0x60'}
+      - {series: 'comi_outbox_messages{status="pending"}', values: '40x60'}
+    alert_rule_test:
+      - {eval_time: 20m, alertname: ApiDown}
+      - {eval_time: 20m, alertname: DatabaseOrRedisDown}
+      - {eval_time: 20m, alertname: SchedulerStopped}
+      - {eval_time: 20m, alertname: PageCheckQueueStuck}
+      - {eval_time: 20m, alertname: QueueGrowing}
+      - {eval_time: 5m, alertname: ApiErrors}
+      - {eval_time: 20m, alertname: MessagesUndeliverable}
+  - name: each failure raises its alert
+    interval: 1m
+    input_series:
+      - {series: 'comi_heartbeat_age_seconds{process="scheduler"}', values: '200x60'}
+      - {series: 'comi_heartbeat_age_seconds{process="http_worker"}', values: '0+60x60'}
+      - {series: 'comi_queue_depth{queue="http"}', values: '60+5x60'}
+      - {series: 'comi_http_requests_total{route="/a",status="200"}', values: '0+10x60'}
+      - {series: 'comi_http_requests_total{route="/a",status="500"}', values: '0+5x60'}
+      - {series: 'comi_tasks_total{task="comi.schedule_tick",state="failure"}', values: '0+1x60'}
+      - {series: 'comi_checks_total{outcome="failed"}', values: '0+2x60'}
+      - {series: 'comi_checks_total{outcome="succeeded"}', values: '0+1x60'}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: SchedulerStopped
+        exp_alerts: [{exp_labels: {severity: critical, process: scheduler}, exp_annotations: {summary: No page checks are being scheduled. Look at beat and worker-scheduler.}}]
+      - eval_time: 10m
+        alertname: PageCheckQueueStuck
+      - eval_time: 20m
+        alertname: PageCheckQueueStuck
+        exp_alerts: [{exp_labels: {severity: critical, process: http_worker}, exp_annotations: {summary: Page checks are queued but not run. The worker is down or far behind.}}]
+      - eval_time: 20m
+        alertname: QueueGrowing
+        exp_alerts: [{exp_labels: {severity: warning, queue: http}, exp_annotations: {summary: The http queue has held over 50 tasks for 15 minutes. Add a worker or find the slow task.}}]
+      - eval_time: 10m
+        alertname: ApiErrors
+        exp_alerts: [{exp_labels: {severity: critical}, exp_annotations: {summary: Over 5% of API requests are failing.}}]
+      - eval_time: 10m
+        alertname: BackgroundTaskFailing
+        exp_alerts: [{exp_labels: {severity: warning, task: comi.schedule_tick}, exp_annotations: {summary: comi.schedule_tick keeps failing.}}]
+      - eval_time: 30m
+        alertname: PageChecksFailing
+        exp_alerts: [{exp_labels: {severity: warning}, exp_annotations: {summary: Over half of page checks fail. One broken site is normal; this many suggests our side.}}]

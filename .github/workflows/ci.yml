@@ -39,3 +39,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  alert-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: >-
+          docker run --rm -v "$PWD/infra/monitoring:/m" -w /m --entrypoint sh prom/prometheus:v3.17.0
+          -c "promtool check rules alerts.yml && promtool test rules alerts.test.yml"

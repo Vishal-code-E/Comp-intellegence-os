@@ -22,6 +22,17 @@ class Settings(BaseSettings):
     trusted_proxy_hops: int = 0
     # Emit one JSON object per log line (with request IDs) instead of text.
     log_json: bool = False
+    # Error tracking (Sentry or a compatible server). Empty: off.
+    sentry_dsn: str = ""
+    # Version shown on reported errors, e.g. the git commit being deployed.
+    release: str = ""
+    # Bearer token for GET /metrics (Prometheus format). Empty: the endpoint
+    # answers 404 and nothing is collected.
+    metrics_token: str = ""
+    # Errors reported by the web app: per client, and in total so a bad
+    # release or abuse cannot flood the logs or the error tracker's quota.
+    client_error_rate_per_ip: str = "10/minute"
+    client_error_rate_total: str = "300/hour"
     redis_url: str = "redis://localhost:6379/0"
     user_agent: str = "ComiResearchBot/0.1 (+https://example.invalid/bot)"
     evidence_dir: str = "./evidence"

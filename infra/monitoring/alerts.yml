@@ -1,0 +1,84 @@
+# Alert rules. Check with: promtool check rules alerts.yml && promtool test rules alerts.test.yml
+# "critical" means customers are affected now; "warning" can wait for working hours.
+groups:
+  - name: comi
+    rules:
+      - alert: ApiDown
+        expr: up{job="comi"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: The API does not answer.
+      - alert: DatabaseOrRedisDown
+        expr: comi_database_up == 0 or comi_redis_up == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: The API cannot reach its database or Redis.
+      - alert: SchedulerStopped
+        expr: comi_heartbeat_age_seconds{process="scheduler"} > 180
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: No page checks are being scheduled. Look at beat and worker-scheduler.
+      - alert: PageCheckQueueStuck
+        expr: comi_heartbeat_age_seconds{process="http_worker"} > 900
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: Page checks are queued but not run. The worker is down or far behind.
+      - alert: QueueGrowing
+        expr: min_over_time(comi_queue_depth[15m]) > 50
+        labels: {severity: warning}
+        annotations:
+          summary: "The {{ $labels.queue }} queue has held over 50 tasks for 15 minutes. Add a worker or find the slow task."
+      - alert: ApiErrors
+        # At least 5 failures, so one error on a quiet night does not page anyone.
+        expr: |
+          sum(rate(comi_http_requests_total{status=~"5.."}[5m]))
+            / sum(rate(comi_http_requests_total[5m])) > 0.05
+          and sum(increase(comi_http_requests_total{status=~"5.."}[5m])) > 5
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: Over 5% of API requests are failing.
+      - alert: ApiSlow
+        # Analyze and the assistant are slow by design (outside pages, model calls).
+        expr: |
+          histogram_quantile(0.95, sum by (le) (
+            rate(comi_http_request_duration_seconds_bucket{route!~".*/(analyze|assistant/messages)"}[10m]))) > 2
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: One in 20 API requests takes over 2 seconds.
+      - alert: BackgroundTaskFailing
+        expr: sum by (task) (increase(comi_tasks_total{state="failure"}[30m])) >= 3
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.task }} keeps failing."
+      - alert: PageChecksFailing
+        expr: |
+          sum(increase(comi_checks_total{outcome!~"succeeded|not_modified"}[1h]))
+            / sum(increase(comi_checks_total[1h])) > 0.5
+          and sum(increase(comi_checks_total[1h])) > 10
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: Over half of page checks fail. One broken site is normal; this many suggests our side.
+      - alert: WatchesOverdue
+        expr: comi_watches_overdue > 0
+        for: 30m
+        labels: {severity: warning}
+        annotations:
+          summary: Watched pages are not being checked on time.
+      - alert: MessagesUndeliverable
+        expr: comi_outbox_messages{status="dead"} > 0
+        labels: {severity: warning}
+        annotations:
+          summary: Emails or alerts were given up on after repeated failures.
+      - alert: BillingWebhooksFailing
+        expr: comi_billing_events_failed > 0
+        for: 30m
+        labels: {severity: critical}
+        annotations:
+          summary: Payment events are stored but not applied, so plans may be wrong.

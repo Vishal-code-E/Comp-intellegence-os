@@ -37,7 +37,7 @@
           "health"
         ],
         "summary": "Ready",
-        "description": "Readiness for uptime monitoring: database, Redis (queue, rate limits)\nand a recent scheduler heartbeat. 503 names what failed.",
+        "description": "Readiness for uptime monitoring: database, Redis (queue, rate limits),\nthe scheduler and the page check worker. 503 names what failed.",
         "operationId": "ready_v1_health_ready_get",
         "responses": {
           "200": {
@@ -2960,6 +2960,41 @@
         }
       }
     },
+    "/v1/client-errors": {
+      "post": {
+        "tags": [
+          "telemetry"
+        ],
+        "summary": "Client Error",
+        "description": "Record an error from the web app (public; limited per client and in total).",
+        "operationId": "client_error_v1_client_errors_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientErrorIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/console": {
       "get": {
         "tags": [
@@ -4363,6 +4398,61 @@
           "alerts_sent"
         ],
         "title": "ChecksMeter"
+      },
+      "ClientErrorIn": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "render",
+              "script",
+              "promise"
+            ],
+            "title": "Kind"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Message"
+          },
+          "stack": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 6000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stack"
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Path"
+          },
+          "digest": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digest"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "message",
+          "path"
+        ],
+        "title": "ClientErrorIn"
       },
       "CompetitorCount": {
         "properties": {

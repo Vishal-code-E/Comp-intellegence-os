@@ -1,0 +1,57 @@
+{
+  "properties": {
+    "kind": {
+      "enum": [
+        "render",
+        "script",
+        "promise"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "message": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Message",
+      "type": "string"
+    },
+    "stack": {
+      "anyOf": [
+        {
+          "maxLength": 6000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Stack"
+    },
+    "path": {
+      "maxLength": 300,
+      "title": "Path",
+      "type": "string"
+    },
+    "digest": {
+      "anyOf": [
+        {
+          "maxLength": 100,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Digest"
+    }
+  },
+  "required": [
+    "kind",
+    "message",
+    "path"
+  ],
+  "title": "ClientErrorIn",
+  "type": "object"
+}

@@ -132,10 +132,14 @@ def test_readiness_reports_each_dependency(api):
         client = TestClient(app)
         r = client.get("/v1/health/ready")
         assert r.status_code == 503
-        assert r.json()["checks"] == {"database": "ok", "redis": "ok", "scheduler": "stale"}
+        assert r.json()["checks"] == {"database": "ok", "redis": "ok", "scheduler": "stale",
+                                      "http_worker": "stale"}
         import time
 
         store.data["comi:heartbeat:scheduler"] = str(time.time())
+        r = client.get("/v1/health/ready")  # scheduling works, but nothing takes checks off the queue
+        assert r.status_code == 503 and r.json()["checks"]["http_worker"] == "stale"
+        store.data["comi:heartbeat:http_worker"] = str(time.time())
         r = client.get("/v1/health/ready")
         assert r.status_code == 200 and r.json()["status"] == "ok"
         assert r.headers["x-content-type-options"] == "nosniff" and "max-age" in r.headers["strict-transport-security"]

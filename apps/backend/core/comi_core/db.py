@@ -23,7 +23,10 @@ def get_engine(url: str | None = None) -> Engine:
             if s.db_statement_timeout_ms > 0:
                 # A runaway query is cancelled by the server instead of holding a connection.
                 kwargs["connect_args"] = {"options": f"-c statement_timeout={s.db_statement_timeout_ms}"}
-        _engine = create_engine(target, pool_pre_ping=True, future=True, **kwargs)
+        # In production, database errors must not carry row values (emails,
+        # hashes) into logs or the error tracker.
+        _engine = create_engine(target, pool_pre_ping=True, future=True, hide_parameters=s.env == "production",
+                                **kwargs)
         _factory = sessionmaker(_engine, expire_on_commit=False)
     return _engine
 

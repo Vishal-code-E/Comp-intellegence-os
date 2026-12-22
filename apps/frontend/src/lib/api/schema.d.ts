@@ -33,8 +33,8 @@ export interface paths {
         };
         /**
          * Ready
-         * @description Readiness for uptime monitoring: database, Redis (queue, rate limits)
-         *     and a recent scheduler heartbeat. 503 names what failed.
+         * @description Readiness for uptime monitoring: database, Redis (queue, rate limits),
+         *     the scheduler and the page check worker. 503 names what failed.
          */
         get: operations["ready_v1_health_ready_get"];
         put?: never;
@@ -922,6 +922,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/client-errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Client Error
+         * @description Record an error from the web app (public; limited per client and in total).
+         */
+        post: operations["client_error_v1_client_errors_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/console": {
         parameters: {
             query?: never;
@@ -1463,6 +1483,22 @@ export interface components {
             projected_exhaustion_at: string | null;
             /** Alerts Sent */
             alerts_sent: number[];
+        };
+        /** ClientErrorIn */
+        ClientErrorIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "render" | "script" | "promise";
+            /** Message */
+            message: string;
+            /** Stack */
+            stack?: string | null;
+            /** Path */
+            path: string;
+            /** Digest */
+            digest?: string | null;
         };
         /** CompetitorCount */
         CompetitorCount: {
@@ -4795,6 +4831,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ContactAccepted"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_error_v1_client_errors_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientErrorIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
