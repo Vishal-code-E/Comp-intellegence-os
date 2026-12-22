@@ -26,6 +26,7 @@ export const keys = {
   audit: (id: string, action: string) => ["org", id, "audit", action] as const,
   watch: (id: string, wid: string) => ["org", id, "watch", wid] as const,
   discovery: (id: string, cid: string, job: string | null) => ["org", id, "discovery", cid, job] as const,
+  notifications: (id: string) => ["org", id, "notifications"] as const,
   assistant: (id: string) => ["org", id, "assistant"] as const,
 };
 
@@ -98,6 +99,23 @@ export function useUpdateOrg(orgId: string) {
       qc.invalidateQueries({ queryKey: keys.me });
       qc.invalidateQueries({ queryKey: keys.org(orgId) });
     },
+  });
+}
+
+/** The signed-in member's own email choices in this workspace. */
+export function useNotifications(orgId: string) {
+  return useQuery({
+    queryKey: keys.notifications(orgId),
+    queryFn: () => unwrap(api.GET("/v1/orgs/{org_id}/notifications", path(orgId))),
+  });
+}
+
+export function useUpdateNotifications(orgId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["NotificationPrefsUpdate"]) =>
+      unwrap(api.PATCH("/v1/orgs/{org_id}/notifications", { ...path(orgId), body })),
+    onSuccess: (prefs) => qc.setQueryData(keys.notifications(orgId), prefs),
   });
 }
 

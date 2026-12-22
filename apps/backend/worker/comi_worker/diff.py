@@ -16,7 +16,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 from typing import Any
 
 
@@ -97,3 +99,66 @@ def compare(
         if removals_allowed:
             changes.append(Change("plan_removed", key, o.normalized, None, o.confidence * 0.8))
     return changes
+
+
+# ------------------------------------------------ product and changelog pages
+
+# More changes than this at once is a redesign, reported as one event.
+MAX_SECTION_CHANGES = 8
+SIMILAR_TITLE = 0.8
+
+
+def compare_releases(baseline: list[FieldSnapshot], current: list[FieldSnapshot],
+                     current_status: str) -> list[Change]:
+    """New changelog entries. Entries leaving the page (pagination) are never
+    a change, an older entry that slides into view is not a release, and an
+    entry whose title was corrected is still the same release."""
+    old = {f.field_key for f in baseline}
+    old_dates = [d for f in baseline if (d := f.normalized.get("date"))]
+    gone = [f.normalized for f in baseline if f.field_key not in {c.field_key for c in current}]
+    changes = []
+    for f in sorted(current, key=lambda f: f.field_key):
+        if f.field_key in old:
+            continue
+        date, title = f.normalized.get("date"), str(f.normalized.get("title") or "")
+        if date and old_dates and date < min(old_dates):
+            continue
+        if any(g.get("date") == date and SequenceMatcher(None, str(g.get("title") or ""), title).ratio()
+               >= SIMILAR_TITLE and _numbers(g.get("title")) == _numbers(title) for g in gone):
+            continue
+        changes.append(Change("release", f.field_key, None, f.normalized, f.confidence))
+    return changes
+
+
+def _numbers(title: Any) -> list[str]:
+    """Versions distinguish otherwise similar titles ("v2.3" and "v2.4")."""
+    return re.findall(r"\d+", str(title or ""))
+
+
+def compare_sections(baseline: list[FieldSnapshot], current: list[FieldSnapshot],
+                     current_status: str) -> list[Change]:
+    """Product page sections added, removed or reworded."""
+    if current_status == "empty":
+        return []
+    old = {f.field_key: f for f in baseline}
+    new = {f.field_key: f for f in current}
+    added, removed = sorted(new.keys() - old.keys()), sorted(old.keys() - new.keys())
+    if current_status != "complete":
+        removed = []
+    changes = [
+        Change("feature_change", k, old[k].normalized, new[k].normalized, min(old[k].confidence, new[k].confidence))
+        for k in sorted(old.keys() & new.keys()) if old[k].normalized != new[k].normalized
+    ]
+    changes += [Change("feature_change", k, None, new[k].normalized, new[k].confidence) for k in added]
+    changes += [Change("feature_change", k, old[k].normalized, None, old[k].confidence) for k in removed]
+    if len(changes) <= MAX_SECTION_CHANGES:
+        return changes
+
+    def titles(source: dict[str, FieldSnapshot], keys: list[str]) -> list[str]:
+        return [str(source[k].normalized.get("title")) for k in keys[:10]]
+
+    return [Change(
+        "feature_change", "page", {"kind": "page", "sections": len(old), "removed": titles(old, removed)},
+        {"kind": "page", "sections": len(new), "added": titles(new, added), "changes": len(changes)},
+        min(c.confidence for c in changes),
+    )]

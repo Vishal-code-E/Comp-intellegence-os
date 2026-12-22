@@ -7,6 +7,7 @@ import httpx
 
 from comi_core.settings import Settings
 from comi_worker import render
+from comi_worker.extract.pages import extract_changelog
 from comi_worker.fetch import FetchResult, Outcome, SafeFetcher
 
 SHELL = b'<!doctype html><div id="root"></div><script src="/bundle.js"></script>'
@@ -21,6 +22,17 @@ def test_render_eligibility_requires_a_js_shell_without_extractable_content():
     assert render.needs_render(html())
     assert not render.needs_render(html(b"<h1>Pricing</h1>"))
     assert not render.needs_render(FetchResult(Outcome.blocked, "https://example.com", body=SHELL))
+
+
+def test_a_server_rendered_frame_around_client_loaded_prices_is_rendered():
+    menu = b"<nav>" + b"Product Docs Customers Company " * 20 + b"</nav>"
+    page = b"<html><body><div id='__next'>" + menu + b"<h1>Pricing</h1></div><script src='/_next/x.js'></script></body>"
+    assert render.needs_render(html(page))
+    # Analytics on a plain page that simply has no prices costs no browser time.
+    assert not render.needs_render(html(b"<h1>About</h1><script src='/analytics.js'></script>"))
+    # Content already in the HTML needs no browser, for each page type.
+    log = page.replace(b"<h1>Pricing</h1>", b"<h2>v1.2.0</h2><p>Faster</p>")
+    assert not render.needs_render(html(log), extract_changelog)
 
 
 def test_subresources_use_robots_and_vet_redirects():

@@ -92,7 +92,7 @@ export function explainError(err: unknown): Explanation {
     case "saved_limit_reached":
       return { title: "Your saved list is full", detail: err.message };
     case "duplicate_watch":
-      return { title: "You already monitor this page", detail: "Each page can be watched once per workspace." };
+      return { title: "You already monitor this page", detail: "Each page can be watched once per page type in a workspace." };
     case "watch_blocked":
     case "source_not_approved":
     case "watch_not_checkable":

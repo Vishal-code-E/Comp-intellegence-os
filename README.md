@@ -34,6 +34,8 @@ frontend commands (`npm`) run from `apps/frontend`.
 | MON-01 URL validation, SSRF controls, robots.txt, source registry | `safety.py`, `robots.py`, `pipeline.register_source` |
 | MON-03 HTTP fetch: timeouts, conditional GET, bounded bytes/redirects, retries with jitter | `fetch.py` |
 | MON-04/05 pricing extraction (JSON-LD + card heuristics), normalization, evidence location, confidence | `extract/pricing.py`, `normalize.py` |
+| Product and changelog pages: titled sections and dated or versioned entries, compared and confirmed one by one | `extract/pages.py`, `extract/adapters.py`, `diff.py` |
+| Trial expiry with reminder emails; weekly brief email per member | `lifecycle.py`, `mail.py`, `briefs.py` |
 | MON-06 immutable observations, normalized hash, content-addressed evidence | `pipeline._observe`, `evidence.py`, DB triggers |
 | MON-07 diff, classification, confirmation over consecutive checks | `diff.py`, `pipeline._evaluate` |
 | MON-08 once-per-watch delivery via outbox; failures are health status | `pipeline._deliver` |
@@ -174,6 +176,7 @@ ID-token claims `email` and `xms_edov`.
 | GET | `/v1/orgs/{id}` | all; effective role, plan, limits, usage |
 | GET | `/v1/orgs/{id}/members` | all |
 | DELETE | `/v1/orgs/{id}/members/{uid}` | Owner (anyone but the last owner), Admin (analysts and viewers), anyone (themselves) |
+| GET, PATCH | `/v1/orgs/{id}/notifications` | all, for themselves; `weekly_brief` on or off. `delivery_available` is false until an email sender is configured |
 | GET, POST | `/v1/orgs/{id}/invites` | Owner, Admin; POST reserves a seat (409 `seats_limit_reached`) and emails a token via the outbox |
 | DELETE | `/v1/orgs/{id}/invites/{iid}` | Owner, Admin; revokes and releases the seat |
 | POST | `/v1/invites/accept` | the signed-in user, whose verified email must match the invite |
@@ -186,7 +189,7 @@ ID-token claims `email` and `xms_edov`.
 | POST, PATCH | `/v1/orgs/{id}/competitors[/{cid}]` | Owner, Admin; competitor limit (409) |
 | DELETE | `/v1/orgs/{id}/competitors/{cid}` | Owner, Admin; archives the competitor and its watches |
 | GET | `/v1/orgs/{id}/watches[/{wid}]` | all; `render_status` is the outcome of the last check that needed the browser (`rendered`, `render_timeout`, `browser_seconds_exhausted`, …; null for plain HTML) |
-| POST | `/v1/orgs/{id}/watches` | Owner, Admin, Analyst; runs MON-01 URL safety + robots (422 if unsafe, disallowed or blocked); page limit, plan minimum interval, projected checks per cycle, one active watch per org/source/profile (409) |
+| POST | `/v1/orgs/{id}/watches` | Owner, Admin, Analyst; runs MON-01 URL safety + robots (422 if unsafe, disallowed or blocked); page limit, plan minimum interval, projected checks per cycle, one active watch per org/source/profile (409). `page_type`: `pricing` (default), `product` or `changelog` |
 | PATCH | `/v1/orgs/{id}/watches/{wid}` | Owner, Admin, Analyst; `interval_seconds`, `status`: `paused`, `active` (resume, re-checks limits and projection), `archived` |
 | DELETE | `/v1/orgs/{id}/watches/{wid}` | Owner, Admin, Analyst; archives |
 | POST | `/v1/orgs/{id}/competitors/{cid}/discover` | Owner, Admin; 202 + `job_id`. Suggests pricing, product and changelog pages from the competitor's website (bounded crawl, robots respected, cost charged to the org). Never creates watches: approve a suggestion with `POST …/watches`. A queued job is reused; new crawls rate limited per org (429) |
@@ -307,8 +310,8 @@ How the limits work:
   browser-seconds allowance per cycle (`browser_seconds_per_cycle`; no
   allowance means no rendering) and a per-source daily cost cap
   (`public_sources.cost_cap_minor_per_day`, default
-  `COMI_SOURCE_DAILY_COST_CAP_MINOR`). They are ready for the browser queue to
-  call, which is not built yet.
+  `COMI_SOURCE_DAILY_COST_CAP_MINOR`). Scheduled checks and paste-and-analyze
+  both use them.
 - **Money** is integer minor units (US cents) everywhere.
 - **Billing** goes through `comi_api.billing.BillingGateway`; the Stripe
   adapter (`comi_worker.stripe_billing`) applies verified provider state
@@ -344,7 +347,7 @@ Owners can reactivate suspended members later (PATCH, seat-checked).
    Analyst role itself grants watch management and manual checks; Analysts
    cannot manage competitors or the team.
 2. **Plan for new orgs (§06/§08).** Billing is out of scope, so a new org gets
-   the latest version of the default plan (Starter) as a 30-day trial, and its
+   the latest version of the default plan (Starter) as a 30-day trial (checks pause when it ends unpaid), and its
    entitlements are copied from `plans` into `entitlements`. Upgrades need
    billing (DEV-05) or a manual entitlement change.
 3. **Active pages (§06).** Watches count unless `paused` or `archived`;

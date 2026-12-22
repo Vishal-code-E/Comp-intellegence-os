@@ -50,6 +50,13 @@ services:
 
   api:
     <<: *python
+    # Paste-and-analyze renders JavaScript pages through the same renderer.
+    environment:
+      <<: *python-env
+      COMI_RENDERER_SOCKET: /run/comi-render/browser.sock
+    volumes:
+      - evidence:/data/evidence
+      - render-socket:/run/comi-render:ro
     # --proxy-headers alone is not enough for rate limits behind the Vercel
     # rewrite: set COMI_TRUSTED_PROXY_HOPS so the API reads the real client
     # IP (see ratelimit.client_ip). Two processes so one slow request (an

@@ -9,7 +9,7 @@ import { PlanOptions } from "../usage/plan-options";
 const OK: Schemas["BillingInfo"] = {
   provider: "stripe", checkout_available: true, has_provider_subscription: true, portal_available: true,
   state: "ok", state_reason: null, state_message: null, payment_failed_at: null, payment_grace_until: null,
-  cancel_at_period_end: false,
+  cancel_at_period_end: false, trial_ends_at: null,
 };
 
 function withClient(ui: React.ReactNode, data?: Record<string, unknown>) {
@@ -39,6 +39,27 @@ describe("BillingBanner", () => {
     withClient(<BillingBanner billing={paused} orgId="o" role="owner" readOnly={false} />);
     expect(screen.getByRole("alert")).toHaveTextContent(/New checks are paused.*Nothing has been deleted/);
     expect(screen.getByRole("button", { name: "Update payment method" })).toBeEnabled();
+  });
+});
+
+describe("BillingBanner for trials", () => {
+  const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
+
+  it("appears only in the last week of a trial", () => {
+    const { unmount } = withClient(<BillingBanner billing={{ ...OK, trial_ends_at: inDays(20) }} orgId="o" role="owner" readOnly={false} />);
+    expect(screen.queryByText(/Your trial ends/)).toBeNull();
+    unmount();
+    withClient(<BillingBanner billing={{ ...OK, trial_ends_at: inDays(3) }} orgId="o" role="owner" readOnly={false} />);
+    expect(screen.getByText(/Your trial ends/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Choose a plan" })).toHaveAttribute("href", "/orgs/o/billing");
+  });
+
+  it("says what an ended trial means and who can fix it", () => {
+    const ended = { ...OK, state: "paused" as const, state_reason: "trial_ended", state_message: "x" };
+    withClient(<BillingBanner billing={ended} orgId="o" role="viewer" readOnly={false} />);
+    expect(screen.getByText("Your trial has ended")).toBeInTheDocument();
+    expect(screen.getByText(/Nothing has been deleted.*Ask an owner to choose a plan/)).toBeInTheDocument();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 });
 

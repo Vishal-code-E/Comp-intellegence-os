@@ -30,6 +30,7 @@ ChangeType = Literal[
     "price_increase", "price_decrease", "plan_added", "plan_removed", "packaging_change",
     "feature_change", "trial_change", "release",
 ]
+PageType = Literal["pricing", "product", "changelog"]
 Provider = Literal["google", "microsoft"]
 
 MIN_INTERVAL_S = 3600
@@ -192,6 +193,8 @@ class CompetitorOut(BaseModel):
 class WatchCreate(BaseModel):
     competitor_id: uuid.UUID
     url: str = Field(min_length=1, max_length=2048)
+    # What to read from the page: prices, described features, or releases.
+    page_type: PageType = "pricing"
     locale: str = Field(default="", max_length=20)
     region: str = Field(default="", max_length=20)
     # Defaults to the plan's minimum interval.
@@ -209,7 +212,7 @@ RenderStatus = Literal[
     "rendered",
     "render_unavailable",  # renderer not configured, not reachable or busy (not charged)
     "render_timeout", "render_request_limit", "render_failed", "render_blocked", "render_interrupted",
-    "render_content_unavailable",  # rendered, but no prices could be extracted
+    "render_content_unavailable",  # rendered, but nothing could be extracted
     "render_shared_slot_unavailable",  # another check rendered this page without this organization
     "no_browser_allowance", "browser_seconds_exhausted", "source_cost_cap_reached",
 ]
@@ -220,6 +223,7 @@ class WatchOut(BaseModel):
     competitor_id: uuid.UUID
     source_id: uuid.UUID
     url: str
+    page_type: PageType
     render_profile: str
     rendered: bool = False  # the last successful check used the browser renderer
     render_status: RenderStatus | None = None  # None: plain HTML was enough

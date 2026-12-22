@@ -17,7 +17,7 @@ test("onboarding: workspace, competitor, approved pages and plain policy failure
 
   // Coverage limitations are shown before any page is chosen.
   await expect(page.getByText("What we can monitor today")).toBeVisible();
-  await expect(page.getByRole("option", { name: /Product page \(not extracted yet\)/ })).toBeDisabled();
+  await expect(page.getByRole("option", { name: "Release notes" })).toBeEnabled();
 
   const url = page.getByLabel("Public URL");
   const submit = page.getByRole("button", { name: "Check and add pages" });

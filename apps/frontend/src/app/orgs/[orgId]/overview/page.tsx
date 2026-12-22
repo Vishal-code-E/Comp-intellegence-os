@@ -64,7 +64,7 @@ export default function OverviewPage() {
       {usage.data && <QuotaBanner usage={usage.data} />}
       {pages.length === 0 && watches.isSuccess && (
         <Alert tone="info" title="Start by finding pages to monitor">
-          Add a competitor&apos;s website and choose its pricing pages. Changes appear here after they are seen on two consecutive checks.{" "}
+          Add a competitor&apos;s website and choose the pages to watch. Changes appear here after they are seen on two consecutive checks.{" "}
           <Link href={`${base}/setup`} className="font-bold text-current underline">Find pages</Link>
         </Alert>
       )}

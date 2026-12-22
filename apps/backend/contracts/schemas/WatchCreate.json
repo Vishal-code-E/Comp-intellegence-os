@@ -11,6 +11,16 @@
       "title": "Url",
       "type": "string"
     },
+    "page_type": {
+      "default": "pricing",
+      "enum": [
+        "pricing",
+        "product",
+        "changelog"
+      ],
+      "title": "Page Type",
+      "type": "string"
+    },
     "locale": {
       "default": "",
       "maxLength": 20,

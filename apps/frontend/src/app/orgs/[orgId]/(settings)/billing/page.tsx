@@ -63,11 +63,14 @@ export default function BillingPage() {
                   <div>
                     <p className="text-[0.86rem] text-steel">Current plan</p>
                     <h2 id="plan-title" className="text-[1.6rem] font-bold tracking-[-0.05em]">{s.plan.name}</h2>
-                    <p className="text-steel">{fmtMoneyMinor(s.plan.price_minor, s.plan.currency)} / month · next reset {fmtDate(s.next_reset)}</p>
+                    <p className="text-steel">{fmtMoneyMinor(s.plan.price_minor, s.plan.currency)} / month · {
+                      s.billing.state_reason === "trial_ended" ? "checks paused until you subscribe"
+                        : s.billing.trial_ends_at ? `trial ends ${fmtDate(s.billing.trial_ends_at)}`
+                        : `next reset ${fmtDate(s.next_reset)}`}</p>
                   </div>
                 </div>
-                <Badge tone={STATUS_TONE[s.status as keyof typeof STATUS_TONE] ?? "neutral"} data-testid="subscription-status">
-                  {s.status === "trialing" ? "Trial" : s.status.replace("_", " ")}
+                <Badge tone={s.billing.state_reason === "trial_ended" ? "warning" : STATUS_TONE[s.status as keyof typeof STATUS_TONE] ?? "neutral"} data-testid="subscription-status">
+                  {s.billing.state_reason === "trial_ended" ? "Trial ended" : s.status === "trialing" ? "Trial" : s.status.replace("_", " ")}
                 </Badge>
               </div>
               {s.grace_until && (

@@ -134,6 +134,8 @@ class BillingInfo(BaseModel):
     payment_failed_at: datetime | None = None
     payment_grace_until: datetime | None = None
     cancel_at_period_end: bool = False
+    # A trial without a subscription: when new checks pause (or paused).
+    trial_ends_at: datetime | None = None
 
 
 class SubscriptionOut(BaseModel):

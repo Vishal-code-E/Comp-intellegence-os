@@ -11,6 +11,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { nextCheck, StateReason, WatchActions } from "@/components/watch/watch-row";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { PAGE_TYPE_LABEL } from "@/lib/discovery";
 import { hostOf } from "@/lib/events";
 import { fmtDateTime, fmtInterval, fmtRelative } from "@/lib/format";
 import { useCompetitors, useEvents, useSavedIds, useUsage, useWatch } from "@/lib/queries";
@@ -53,6 +54,7 @@ export default function PageHistory() {
                 <Card className="p-5 tablet:p-6">
                   <h2 className="text-[1.12rem] font-bold tracking-[-0.045em]">Collection</h2>
                   <dl className="mt-2">
+                    <Fact label="Page type">{PAGE_TYPE_LABEL[w.page_type]}</Fact>
                     <Fact label="Interval">{fmtInterval(w.interval_seconds)}</Fact>
                     <Fact label="Last success"><span title={fmtDateTime(w.last_success_at)}>{w.last_success_at ? fmtRelative(w.last_success_at) : "No successful check yet"}</span></Fact>
                     <Fact label="Last attempt">{w.last_checked_at ? fmtRelative(w.last_checked_at) : "Not checked yet"}</Fact>

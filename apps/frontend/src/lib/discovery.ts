@@ -2,14 +2,12 @@ import type { Schemas } from "./api/client";
 
 export type Candidate = Schemas["DiscoveryCandidate"];
 
-/** Only pricing pages are extracted today; the other kinds are informational. */
-export const MONITORABLE: ReadonlySet<Candidate["page_type"]> = new Set(["pricing"]);
-
 export const PAGE_TYPE_LABEL: Record<Candidate["page_type"], string> = {
   pricing: "Pricing",
   product: "Product",
   changelog: "Release notes",
 };
+const TYPE_ORDER: Candidate["page_type"][] = ["pricing", "product", "changelog"];
 
 /** Comparable form of a URL: lower-case host, no fragment, no trailing slash. */
 export function comparableUrl(url: string): string {
@@ -35,24 +33,26 @@ export function reasonText(reason: string): string {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : "Suggested by discovery";
 }
 
-export type CandidateState = "selectable" | "watched" | "unsupported";
+export type CandidateState = "selectable" | "watched";
 
 /** Deduplicate by comparable URL (keeping the best score) and mark each
- * candidate selectable, already watched, or informational only. */
-export function prepareCandidates(candidates: Candidate[], watchedUrls: string[]) {
-  const watched = new Set(watchedUrls.map(comparableUrl));
+ * candidate selectable or already watched. One address can be watched once
+ * per page type. */
+export function prepareCandidates(candidates: Candidate[], watches: Pick<Candidate, "url" | "page_type">[]) {
+  const keyOf = (c: Pick<Candidate, "url" | "page_type">) => `${comparableUrl(c.url)}|${c.page_type}`;
+  const watched = new Set(watches.map(keyOf));
   const best = new Map<string, Candidate>();
   for (const c of candidates) {
-    const key = `${comparableUrl(c.url)}|${c.page_type}`;
+    const key = keyOf(c);
     const prev = best.get(key);
     if (!prev || prev.score < c.score) best.set(key, c);
   }
   return [...best.values()]
-    .sort((a, b) => Number(MONITORABLE.has(b.page_type)) - Number(MONITORABLE.has(a.page_type)) || b.score - a.score || a.url.localeCompare(b.url))
+    .sort((a, b) => TYPE_ORDER.indexOf(a.page_type) - TYPE_ORDER.indexOf(b.page_type) || b.score - a.score || a.url.localeCompare(b.url))
     .map((c) => ({
       ...c,
-      key: `${comparableUrl(c.url)}|${c.page_type}`,
-      state: (watched.has(comparableUrl(c.url)) ? "watched" : MONITORABLE.has(c.page_type) ? "selectable" : "unsupported") as CandidateState,
+      key: keyOf(c),
+      state: (watched.has(keyOf(c)) ? "watched" : "selectable") as CandidateState,
     }));
 }
 

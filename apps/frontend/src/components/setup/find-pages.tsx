@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { api, type Schemas, unwrap } from "@/lib/api/client";
 import {
-  comparableUrl, MONITORABLE, PAGE_TYPE_LABEL, prepareCandidates, reasonText, relevance, roughChecks,
+  PAGE_TYPE_LABEL, prepareCandidates, reasonText, relevance, roughChecks,
 } from "@/lib/discovery";
 import { hostOf } from "@/lib/events";
 import { explainDiscovery, explainError } from "@/lib/explain";
@@ -81,9 +81,9 @@ export function FindPages({ orgId, role, readOnly, onStepChange, doneHref, onAdd
   const competitor = list.find((c) => c.id === competitorId);
   const options = intervalOptions(sub.data?.effective_limits.min_interval_seconds);
   const chosenInterval = interval ?? options[0];
-  const watchedUrls = (watches.data ?? []).filter((w) => w.status !== "archived").map((w) => w.url);
+  const watched = (watches.data ?? []).filter((w) => w.status !== "archived");
   const result = discovery.data;
-  const candidates = result?.status === "completed" ? prepareCandidates(result.candidates, watchedUrls) : [];
+  const candidates = result?.status === "completed" ? prepareCandidates(result.candidates, watched) : [];
   const picked = candidates.filter((c) => selected.has(c.key));
 
   React.useEffect(() => { onStepChange?.(STEP_INDEX[step]); }, [step, onStepChange]);
@@ -148,7 +148,7 @@ export function FindPages({ orgId, role, readOnly, onStepChange, doneHref, onAdd
       try {
         const watch = await unwrap(api.POST("/v1/orgs/{org_id}/watches", {
           params: { path: { org_id: orgId } },
-          body: { competitor_id: competitorId, url: c.url, interval_seconds: chosenInterval },
+          body: { competitor_id: competitorId, url: c.url, page_type: c.page_type, interval_seconds: chosenInterval },
           headers: { "Idempotency-Key": key },
         }));
         next[c.key] = { ok: true, watch };
@@ -213,7 +213,7 @@ export function FindPages({ orgId, role, readOnly, onStepChange, doneHref, onAdd
         </PanelIntro>
         {!canDiscover && (
           <Alert tone="neutral" title="Discovery is available to Owners and Admins">
-            You can still add pricing pages by address for an existing competitor.
+            You can still add pages by address for an existing competitor.
           </Alert>
         )}
         {manual || !canDiscover ? (
@@ -292,7 +292,7 @@ export function FindPages({ orgId, role, readOnly, onStepChange, doneHref, onAdd
               <span role="status">{selected.size} selected</span>
               {selectable.length > 1 && (
                 <button type="button" className="font-bold text-cobalt hover:underline"
-                  onClick={() => setSelected(new Set(selectable.map((c) => c.key)))}>Select all pricing pages</button>
+                  onClick={() => setSelected(new Set(selectable.map((c) => c.key)))}>Select all pages</button>
               )}
             </div>
             <ul className="overflow-hidden rounded-xl border border-line">
@@ -311,7 +311,6 @@ export function FindPages({ orgId, role, readOnly, onStepChange, doneHref, onAdd
                         <span id={`why-${c.key}`} className="text-[0.84rem] text-steel">
                           {reasonText(c.reason)} · {relevance(c.score)} relevance
                           {c.state === "watched" && " · Already watched"}
-                          {c.state === "unsupported" && " · Text observation only: can't be added yet"}
                         </span>
                       </span>
                     </label>
@@ -321,8 +320,8 @@ export function FindPages({ orgId, role, readOnly, onStepChange, doneHref, onAdd
             </ul>
           </fieldset>
         )}
-        {candidates.some((c) => !MONITORABLE.has(c.page_type)) && (
-          <p className="text-[0.84rem] text-steel">Product and release-note pages are listed for reference. Only pricing pages are extracted today.</p>
+        {candidates.length > 0 && (
+          <p className="text-[0.84rem] text-steel">Pricing pages report plan and price changes, product pages report sections added, removed or reworded, and release notes report new entries.</p>
         )}
         <Field label="Check selected pages" htmlFor="fp-interval">
           <Select id="fp-interval" value={chosenInterval} onChange={(e) => setInterval(Number(e.target.value))}>

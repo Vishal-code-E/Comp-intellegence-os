@@ -722,6 +722,101 @@
         }
       }
     },
+    "/v1/orgs/{org_id}/notifications": {
+      "get": {
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Read Notifications",
+        "operationId": "read_notifications_v1_orgs__org_id__notifications_get",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Org Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPrefs"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Update Notifications",
+        "description": "The caller's own weekly brief email, on or off.",
+        "operationId": "update_notifications_v1_orgs__org_id__notifications_patch",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Org Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationPrefsUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPrefs"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/orgs/{org_id}/invites": {
       "get": {
         "tags": [
@@ -4096,6 +4191,18 @@
             "type": "boolean",
             "title": "Cancel At Period End",
             "default": false
+          },
+          "trial_ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Ends At"
           }
         },
         "type": "object",
@@ -6235,6 +6342,44 @@
         ],
         "title": "Meter"
       },
+      "NotificationPrefs": {
+        "properties": {
+          "weekly_brief": {
+            "type": "boolean",
+            "title": "Weekly Brief"
+          },
+          "delivery_available": {
+            "type": "boolean",
+            "title": "Delivery Available"
+          },
+          "next_brief_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Next Brief At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "weekly_brief",
+          "delivery_available",
+          "next_brief_at"
+        ],
+        "title": "NotificationPrefs",
+        "description": "The caller's own email choices in this workspace."
+      },
+      "NotificationPrefsUpdate": {
+        "properties": {
+          "weekly_brief": {
+            "type": "boolean",
+            "title": "Weekly Brief"
+          }
+        },
+        "type": "object",
+        "required": [
+          "weekly_brief"
+        ],
+        "title": "NotificationPrefsUpdate"
+      },
       "ObservationOut": {
         "properties": {
           "id": {
@@ -8146,6 +8291,16 @@
             "minLength": 1,
             "title": "Url"
           },
+          "page_type": {
+            "type": "string",
+            "enum": [
+              "pricing",
+              "product",
+              "changelog"
+            ],
+            "title": "Page Type",
+            "default": "pricing"
+          },
           "locale": {
             "type": "string",
             "maxLength": 20,
@@ -8199,6 +8354,15 @@
           "url": {
             "type": "string",
             "title": "Url"
+          },
+          "page_type": {
+            "type": "string",
+            "enum": [
+              "pricing",
+              "product",
+              "changelog"
+            ],
+            "title": "Page Type"
           },
           "render_profile": {
             "type": "string",
@@ -8312,6 +8476,7 @@
           "competitor_id",
           "source_id",
           "url",
+          "page_type",
           "render_profile",
           "interval_seconds",
           "status",

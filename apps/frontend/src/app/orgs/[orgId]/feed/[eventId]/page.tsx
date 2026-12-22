@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { ObservationPair, SourceEvidence } from "@/components/signals/evidence";
 import { CompanyTile, SaveToggle, TypeTag } from "@/components/signals/parts";
 import { Badge } from "@/components/ui/badge";
-import { eventTitle, planName } from "@/lib/events";
+import { eventTitle, hostOf, pageItem, planName } from "@/lib/events";
 import { fmtDate } from "@/lib/format";
 import { useEvent, useSavedIds } from "@/lib/queries";
 
@@ -31,7 +31,7 @@ export default function EventDetailPage() {
               <PageHeader
                 title={title}
                 eyebrow={<span className="flex items-center gap-2.5"><CompanyTile name={ev.competitor_name} /><TypeTag type={ev.event_type} /></span>}
-                description={<>{ev.competitor_name} · {planName(ev.field_key, plan)} · confirmed {fmtDate(ev.confirmed_at)}</>}
+                description={<>{ev.competitor_name} · {pageItem(ev) ? hostOf(ev.source_url) : planName(ev.field_key, plan)} · confirmed {fmtDate(ev.confirmed_at)}</>}
                 actions={
                   <>
                     <SaveToggle orgId={orgId} eventId={ev.id} saved={saved.data?.has(ev.id) ?? false} label={title} withText

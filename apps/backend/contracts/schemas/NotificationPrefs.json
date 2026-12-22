@@ -1,0 +1,25 @@
+{
+  "description": "The caller's own email choices in this workspace.",
+  "properties": {
+    "weekly_brief": {
+      "title": "Weekly Brief",
+      "type": "boolean"
+    },
+    "delivery_available": {
+      "title": "Delivery Available",
+      "type": "boolean"
+    },
+    "next_brief_at": {
+      "format": "date-time",
+      "title": "Next Brief At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "weekly_brief",
+    "delivery_available",
+    "next_brief_at"
+  ],
+  "title": "NotificationPrefs",
+  "type": "object"
+}

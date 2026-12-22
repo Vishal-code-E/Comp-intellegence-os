@@ -87,6 +87,23 @@ class ProfileUpdate(BaseModel):
     display_name: str | None = Field(default=None, max_length=200)
 
 
+# ----------------------------------------------------------- notifications
+
+
+class NotificationPrefsUpdate(BaseModel):
+    weekly_brief: bool
+
+
+class NotificationPrefs(BaseModel):
+    """The caller's own email choices in this workspace."""
+
+    weekly_brief: bool
+    # False until the server has an email sender: the choice is kept, but
+    # nothing is sent.
+    delivery_available: bool
+    next_brief_at: datetime
+
+
 # ----------------------------------------------------------------- contact
 
 ContactTopic = Literal["product", "sales", "billing", "support", "other"]

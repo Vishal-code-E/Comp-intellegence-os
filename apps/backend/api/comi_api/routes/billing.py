@@ -88,7 +88,7 @@ def billing_info(sub: Subscription, gateway: BillingGateway, now: datetime) -> B
         portal_available=gateway.name is not None and bool(sub.provider_customer_id),
         state=state.state, state_reason=state.reason, state_message=domain.REASON_TEXT.get(state.reason or ""),
         payment_failed_at=sub.payment_failed_at, payment_grace_until=sub.payment_grace_until,
-        cancel_at_period_end=sub.cancel_at_period_end,
+        cancel_at_period_end=sub.cancel_at_period_end, trial_ends_at=domain.trial_ends_at(sub),
     )
 
 

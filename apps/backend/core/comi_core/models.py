@@ -279,6 +279,8 @@ class Membership(Base):
     status: Mapped[str] = mapped_column(String(20), default="active", server_default="active")
     # Why a membership is suspended (e.g. "downgrade:<plan change id>").
     status_reason: Mapped[str | None] = mapped_column(Text)
+    # The member's choice to get this workspace's weekly brief by email.
+    weekly_brief: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
     created_at: Mapped[datetime] = _ts()
     __table_args__ = (
         UniqueConstraint("org_id", "user_id", name="uq_memberships_org_user"),
@@ -407,6 +409,9 @@ class Subscription(Base):
     # payment grace period; after it new checks pause (reads stay available).
     payment_failed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     payment_grace_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When the end of a trial without a subscription was recorded (audit and
+    # email). Whether checks are paused follows from the period end itself.
+    trial_ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _ts()
     __table_args__ = (_enum_check("status", SubscriptionStatus),)
 

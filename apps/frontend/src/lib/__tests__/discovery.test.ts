@@ -6,17 +6,19 @@ describe("discovery selection", () => {
     expect(comparableUrl("https://acme.example")).toBe("https://acme.example/");
   });
 
-  it("dedupes, orders pricing first, and marks watched and unsupported pages", () => {
+  it("dedupes, orders pricing first, and marks watched pages per type", () => {
     const out = prepareCandidates([
       { url: "https://acme.example/changelog", page_type: "changelog", score: 90, reason: "navigation link" },
       { url: "https://acme.example/pricing", page_type: "pricing", score: 50, reason: "homepage link" },
       { url: "https://acme.example/pricing/", page_type: "pricing", score: 70, reason: "navigation link" },
       { url: "https://acme.example/plans", page_type: "pricing", score: 40, reason: "common path" },
-    ], ["https://ACME.example/plans#x"]);
+      { url: "https://acme.example/plans", page_type: "product", score: 30, reason: "common path" },
+    ], [{ url: "https://ACME.example/plans#x", page_type: "pricing" }]);
     expect(out.map((c) => [c.url, c.state])).toEqual([
       ["https://acme.example/pricing/", "selectable"],
       ["https://acme.example/plans", "watched"],
-      ["https://acme.example/changelog", "unsupported"],
+      ["https://acme.example/plans", "selectable"],
+      ["https://acme.example/changelog", "selectable"],
     ]);
   });
 

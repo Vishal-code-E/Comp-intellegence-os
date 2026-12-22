@@ -10,13 +10,13 @@ import { Button } from "../ui/button";
 import { Field, Input, Select } from "../ui/input";
 
 const PAGE_TYPES = [
-  { value: "pricing", label: "Pricing page", supported: true },
-  { value: "product", label: "Product page (not extracted yet)", supported: false },
-  { value: "changelog", label: "Changelog (not extracted yet)", supported: false },
+  { value: "pricing", label: "Pricing page" },
+  { value: "product", label: "Product page" },
+  { value: "changelog", label: "Release notes" },
 ] as const;
 const INTERVALS = [3600, 6 * 3600, 12 * 3600, 86400, 7 * 86400];
 
-type Row = { key: number; url: string; type: string; interval: number };
+type Row = { key: number; url: string; type: Schemas["WatchOut"]["page_type"]; interval: number };
 type Outcome = { ok: true; watch: Schemas["WatchOut"] } | { ok: false; title: string; detail: string };
 
 export function intervalOptions(floor: number | null | undefined) {
@@ -43,7 +43,7 @@ export function AddPagesForm({ orgId, competitorId, minInterval, onAdded }: {
     for (const row of rows) {
       if (!row.url.trim() || results[row.key]?.ok) continue;
       try {
-        const watch = await create.mutateAsync({ competitor_id: competitorId, url: row.url.trim(), interval_seconds: row.interval });
+        const watch = await create.mutateAsync({ competitor_id: competitorId, url: row.url.trim(), page_type: row.type, interval_seconds: row.interval });
         results[row.key] = { ok: true, watch };
       } catch (err) {
         results[row.key] = { ok: false, ...explainError(err) };
@@ -69,8 +69,8 @@ export function AddPagesForm({ orgId, competitorId, minInterval, onAdded }: {
                   onChange={(e) => { update(row.key, { url: e.target.value }); setOutcomes(({ [row.key]: _, ...rest }) => rest); }} />
               </Field>
               <Field label="Page type" htmlFor={`type-${row.key}`}>
-                <Select id={`type-${row.key}`} value={row.type} disabled={outcome?.ok} onChange={(e) => update(row.key, { type: e.target.value })}>
-                  {PAGE_TYPES.map((t) => <option key={t.value} value={t.value} disabled={!t.supported}>{t.label}</option>)}
+                <Select id={`type-${row.key}`} value={row.type} disabled={outcome?.ok} onChange={(e) => update(row.key, { type: e.target.value as Row["type"] })}>
+                  {PAGE_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                 </Select>
               </Field>
               <Field label="Check" htmlFor={`interval-${row.key}`}>

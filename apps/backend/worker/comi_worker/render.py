@@ -8,7 +8,7 @@ import socket
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import BinaryIO
+from typing import Any, BinaryIO
 
 from bs4 import BeautifulSoup
 
@@ -42,18 +42,27 @@ class RenderResult:
 Renderer = Callable[[FetchResult], RenderResult]
 
 
-def needs_render(result: FetchResult) -> bool:
+# Marks left by frameworks that fill or hydrate the page with JavaScript.
+APP_MARKERS = ("#root, #app, #__next, #__nuxt, #___gatsby, #svelte, app-root, [data-reactroot], [ng-version], "
+               "script[type=module], script#__NEXT_DATA__, script[src*='/_next/'], script[src*='/_nuxt/']")
+
+
+def needs_render(result: FetchResult, extract: Callable[[bytes], Any] = extract_pricing) -> bool:
+    """Whether the page's content is only there after JavaScript runs: the
+    plain HTML yields nothing for this page type, and it was built by a
+    JavaScript app or says it needs JavaScript. A server-rendered header and
+    menu around an empty price list counts; a plain page without the content
+    does not, so it costs no browser time."""
     if result.outcome != Outcome.ok or (result.content_type and "html" not in result.content_type):
         return False
     soup = BeautifulSoup(result.body, "lxml")
     if not soup.find("script"):
         return False
-    shell = soup.select_one("#root, #app, #__next, #__nuxt, [data-reactroot]")
     noscript = soup.find("noscript")
     requires_js = noscript and "javascript" in noscript.get_text(" ", strip=True).lower()
-    if not requires_js and (shell is None or len(shell.get_text(" ", strip=True)) >= 80):
+    if not requires_js and soup.select_one(APP_MARKERS) is None:
         return False
-    return not extract_pricing(result.body).fields
+    return not extract(result.body).fields
 
 
 def send(stream: BinaryIO, message: dict) -> None:
@@ -155,7 +164,7 @@ class RenderResources:
         return response(result)
 
 
-def render_remotely(initial: FetchResult, settings: Settings) -> RenderResult:
+def render_remotely(initial: FetchResult, settings: Settings, queue_wait_s: float | None = None) -> RenderResult:
     if not settings.renderer_socket:
         return RenderResult("render_unavailable")
     if (not initial.final_url or len(initial.body) > MAX_HTML
@@ -180,7 +189,7 @@ def render_remotely(initial: FetchResult, settings: Settings) -> RenderResult:
                 # The renderer works one page at a time. Until it accepts this
                 # job nothing has run, so a wait here is unavailability, not a
                 # charged timeout.
-                connection.settimeout(QUEUE_WAIT_SECONDS)
+                connection.settimeout(QUEUE_WAIT_SECONDS if queue_wait_s is None else queue_wait_s)
                 if receive(stream) != {"accepted": True}:
                     raise ConnectionError("renderer did not accept the job")
                 attempted = True

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import uuid
+from functools import partial
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -22,6 +23,8 @@ from comi_core.models import utcnow
 from comi_core.settings import get_settings
 from comi_worker import billing
 from comi_worker.analyze import analyze, classify_input
+from comi_worker.render import render_remotely
+from comi_worker.render_check import render_for_analysis
 from comi_api import dispatch, ratelimit
 from comi_api.deps import ALL_ROLES, OrgContext, get_session, require
 from comi_api.errors import ApiError
@@ -59,12 +62,25 @@ def run_analysis(db: Session, ctx: OrgContext, text: str) -> dict:
     fetcher, _robots = dispatch.collectors()
     try:
         # robots=None: analyze() builds a robots policy that spends the same request budget.
-        result = analyze(text, fetcher).to_dict()
+        result = analyze(text, fetcher, renderer=_renderer(ctx.org_id)).to_dict()
     finally:
         fetcher.close()
     if key is not None and result.get("status") in CACHEABLE:
         cache.set_json(key, result, settings.analyze_cache_ttl_s)
     return result
+
+
+# Someone is waiting for the answer, so don't queue long behind checks.
+RENDER_QUEUE_WAIT_S = 8
+
+
+def _renderer(org_id: uuid.UUID):
+    """Opens JavaScript-only pages, charged to the plan's browser seconds."""
+    settings = get_settings()
+    if not settings.renderer_socket:
+        return None
+    return partial(render_for_analysis, org_id,
+                   lambda initial: render_remotely(initial, settings, RENDER_QUEUE_WAIT_S))
 
 
 # Outcomes worth reusing; transient failures and refusals are always re-checked.

@@ -114,6 +114,13 @@ class Settings(BaseSettings):
     # Plan code (latest version) given to new organizations until billing exists.
     default_plan_code: str = "starter"
     trial_days: int = 30
+    # Pause new checks when a trial ends without a subscription. While there is
+    # no way to pay (a free beta), false keeps trials rolling over instead.
+    trial_expiry_enabled: bool = True
+    # Email owners this many days before the trial ends (0 = no reminder).
+    trial_reminder_days: int = 3
+    # Weekly brief emails go out from this UTC hour every Monday.
+    weekly_brief_hour_utc: int = 8
 
     # ------------------------------------------- plans and quotas (Step 2)
     # Quota alert thresholds (percent of logical checks per cycle).

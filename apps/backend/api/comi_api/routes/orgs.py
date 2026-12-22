@@ -9,13 +9,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from comi_contracts.plans import MemberUpdate
-from comi_contracts.workspace import OrgUpdate
+from comi_contracts.workspace import NotificationPrefs, NotificationPrefsUpdate, OrgUpdate
 from comi_contracts.tenant import (
     InviteAccept, InviteAccepted, InviteCreate, InviteOut, MemberOut, OrgCreate, OrgLimits, OrgOut,
     OrgUsage, PlanOut,
 )
 from comi_core.models import Invitation, Membership, User, utcnow
-from comi_worker import quota
+from comi_core.settings import get_settings
+from comi_worker import briefs, quota
+from comi_worker.outbox import get_sender
 from comi_api import entitlements as ent
 from comi_api import tenancy
 from comi_api.errors import ApiError
@@ -117,6 +119,27 @@ def remove_member(user_id: uuid.UUID, request: Request, ctx: OrgContext = Depend
           details={"role": removed.role})
     db.commit()
     return Response(status_code=204)
+
+
+def _prefs(ctx: OrgContext) -> NotificationPrefs:
+    settings = get_settings()
+    return NotificationPrefs(weekly_brief=ctx.membership.weekly_brief,
+                             delivery_available=get_sender(settings) is not None,
+                             next_brief_at=briefs.next_send(utcnow(), settings.weekly_brief_hour_utc))
+
+
+@router.get("/orgs/{org_id}/notifications", response_model=NotificationPrefs)
+def read_notifications(ctx: OrgContext = Depends(require(*ALL_ROLES))):
+    return _prefs(ctx)
+
+
+@router.patch("/orgs/{org_id}/notifications", response_model=NotificationPrefs)
+def update_notifications(body: NotificationPrefsUpdate, ctx: OrgContext = Depends(require(*ALL_ROLES)),
+                         db: Session = Depends(get_session)):
+    """The caller's own weekly brief email, on or off."""
+    ctx.membership.weekly_brief = body.weekly_brief
+    db.commit()
+    return _prefs(ctx)
 
 
 @router.get("/orgs/{org_id}/invites", response_model=list[InviteOut])

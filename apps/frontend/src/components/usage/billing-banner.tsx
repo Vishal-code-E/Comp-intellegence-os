@@ -1,5 +1,6 @@
 "use client";
 import type { Schemas } from "@/lib/api/client";
+import Link from "next/link";
 import { fmtDate } from "@/lib/format";
 import { useBillingPortal, useSubscription } from "@/lib/queries";
 import type { Role } from "@/lib/roles";
@@ -9,12 +10,36 @@ import { Alert } from "../ui/alert";
 
 type Billing = Schemas["BillingInfo"];
 
+/** The trial banner appears this many days before the trial ends. */
+const TRIAL_NOTICE_DAYS = 7;
+
+function trialEndsSoon(billing: Billing) {
+  return !!billing.trial_ends_at && new Date(billing.trial_ends_at).getTime() - Date.now() < TRIAL_NOTICE_DAYS * 86_400_000;
+}
+
 /** Payment grace and billing pauses, shown on every workspace page. Reads
  * always stay available; only new checks pause. */
 export function BillingBanner({ billing, orgId, role, readOnly }: {
   billing: Billing; orgId: string; role: Role; readOnly: boolean;
 }) {
   const portal = useBillingPortal(orgId);
+  const subscribe = role === "owner"
+    ? <> <Link href={`/orgs/${orgId}/billing`} className="font-bold underline">Choose a plan</Link></>
+    : " Ask an owner to choose a plan.";
+  if (billing.state === "ok" && trialEndsSoon(billing)) {
+    return (
+      <Alert tone="info" title={`Your trial ends ${fmtDate(billing.trial_ends_at)}`} className="sm-no-print">
+        New checks pause then unless the workspace subscribes. Your feed, evidence and team stay available.{subscribe}
+      </Alert>
+    );
+  }
+  if (billing.state === "paused" && billing.state_reason === "trial_ended") {
+    return (
+      <Alert tone="warning" title="Your trial has ended" className="sm-no-print">
+        New checks are paused. Nothing has been deleted, and monitoring resumes when the workspace subscribes.{subscribe}
+      </Alert>
+    );
+  }
   if (billing.state === "ok" && !billing.cancel_at_period_end) return null;
   const fix = billing.portal_available ? (
     <GatedButton role={role} action="manageBilling" readOnly={readOnly} size="sm" variant="outline" className="mt-2"

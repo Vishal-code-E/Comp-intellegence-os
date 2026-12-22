@@ -19,6 +19,15 @@
       "title": "Url",
       "type": "string"
     },
+    "page_type": {
+      "enum": [
+        "pricing",
+        "product",
+        "changelog"
+      ],
+      "title": "Page Type",
+      "type": "string"
+    },
     "render_profile": {
       "title": "Render Profile",
       "type": "string"
@@ -131,6 +140,7 @@
     "competitor_id",
     "source_id",
     "url",
+    "page_type",
     "render_profile",
     "interval_seconds",
     "status",

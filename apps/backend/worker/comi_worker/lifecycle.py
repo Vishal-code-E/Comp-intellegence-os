@@ -12,6 +12,9 @@
 * ``roll_over_due`` advances due subscriptions to their next cycle and
   applies scheduled changes at the boundary. It is idempotent: a change is
   applied once (status ``applied``) and periods only move forward.
+* A trial without a subscription does not start another cycle: its end is
+  recorded once and owners are emailed. ``billing.billing_state`` pauses new
+  checks from that moment; reads and data are kept.
 """
 
 from __future__ import annotations
@@ -28,7 +31,7 @@ from comi_core.models import (
     AuditLog, Invitation, Membership, Organization, Outbox, Plan, PlanChange, Subscription, Watch,
 )
 from comi_core.settings import get_settings
-from comi_worker import plans
+from comi_worker import mail, plans
 from comi_worker.projection import PROJECTED_STATES, checks_in
 
 ROLE_RANK = {"owner": 0, "admin": 1, "analyst": 2, "viewer": 3}
@@ -286,24 +289,67 @@ def apply_now(session: Session, org_id: uuid.UUID, target: Plan, at: datetime) -
                          details={"plan": target.code, "version": target.version}))
 
 
+def _unpaid_trial():
+    return (Subscription.status == "trialing") & Subscription.provider_subscription_id.is_(None)
+
+
+def _apply_due_change(session: Session, sub: Subscription, boundary: datetime) -> None:
+    change = session.execute(
+        select(PlanChange).where(PlanChange.subscription_id == sub.id, PlanChange.status == "scheduled",
+                                 PlanChange.effective_at <= boundary).with_for_update()
+    ).scalar_one_or_none()
+    if change is not None:
+        apply_change(session, change, boundary)
+
+
+def end_trials(session: Session, now: datetime) -> int:
+    """Record trials that ended without a subscription, once per end date (an
+    operator may extend a trial by moving its period end)."""
+    if not get_settings().trial_expiry_enabled:
+        return 0
+    subs = session.execute(
+        select(Subscription).where(
+            _unpaid_trial(), Subscription.current_period_end <= now,
+            Subscription.trial_ended_at.is_(None) | (Subscription.trial_ended_at < Subscription.current_period_end),
+        ).with_for_update(skip_locked=True)
+    ).scalars().all()
+    for sub in subs:
+        _apply_due_change(session, sub, sub.current_period_end)
+        sub.trial_ended_at = now
+        session.add(AuditLog(org_id=sub.org_id, action="subscription.trial_ended", target=str(sub.id),
+                             details={"ended_at": sub.current_period_end.isoformat()}))
+        mail.trial_notice(session, sub, ended=True)
+    session.flush()
+    return len(subs)
+
+
+def remind_trials(session: Session, now: datetime) -> int:
+    """Email owners once when their trial is about to end."""
+    settings = get_settings()
+    if not settings.trial_expiry_enabled or settings.trial_reminder_days <= 0:
+        return 0
+    subs = session.execute(
+        select(Subscription).where(
+            _unpaid_trial(), Subscription.current_period_end > now,
+            Subscription.current_period_end <= now + timedelta(days=settings.trial_reminder_days))
+    ).scalars().all()
+    return sum(mail.trial_notice(session, sub, ended=False) for sub in subs)
+
+
 def roll_over_due(session: Session, now: datetime) -> int:
     """Advance every due subscription to the cycle containing ``now``,
-    applying scheduled changes at their boundary. Returns cycles advanced."""
-    subs = session.execute(
-        select(Subscription)
-        .where(Subscription.current_period_end <= now, Subscription.status.in_(("trialing", "active")))
-        .with_for_update(skip_locked=True)
-    ).scalars().all()
-    advanced = 0
+    applying scheduled changes at their boundary, and end due trials.
+    Returns cycles advanced plus trials ended."""
+    advanced = end_trials(session, now)
+    due = select(Subscription).where(
+        Subscription.current_period_end <= now, Subscription.status.in_(("trialing", "active")))
+    if get_settings().trial_expiry_enabled:
+        due = due.where(~_unpaid_trial())
+    subs = session.execute(due.with_for_update(skip_locked=True)).scalars().all()
     for sub in subs:
         while sub.current_period_end <= now:
             boundary = sub.current_period_end
-            change = session.execute(
-                select(PlanChange).where(PlanChange.subscription_id == sub.id, PlanChange.status == "scheduled",
-                                         PlanChange.effective_at <= boundary).with_for_update()
-            ).scalar_one_or_none()
-            if change is not None:
-                apply_change(session, change, boundary)
+            _apply_due_change(session, sub, boundary)
             sub.current_period_start = boundary
             sub.current_period_end = plans.add_months(boundary, 1)
             advanced += 1

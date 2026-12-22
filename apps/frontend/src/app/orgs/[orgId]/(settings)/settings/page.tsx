@@ -9,8 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { explainError } from "@/lib/explain";
-import { fmtDate } from "@/lib/format";
-import { useMe, useRemoveMember, useResendVerification, useUpdateOrg, useUpdateProfile } from "@/lib/queries";
+import { fmtDate, fmtDateTime } from "@/lib/format";
+import {
+  useMe, useNotifications, useRemoveMember, useResendVerification, useUpdateNotifications, useUpdateOrg, useUpdateProfile,
+} from "@/lib/queries";
 import { can, requiredRoles, ROLE_LABEL } from "@/lib/roles";
 import { type ThemePref, useTheme } from "@/lib/theme";
 
@@ -56,6 +58,30 @@ function AppearanceSection() {
   );
 }
 
+/** The member's own weekly brief email choice for this workspace. */
+function BriefEmailSection({ orgId, verified, onError }: { orgId: string; verified: boolean; onError: (e: unknown) => void }) {
+  const prefs = useNotifications(orgId);
+  const update = useUpdateNotifications(orgId);
+  const p = prefs.data;
+  if (!p) return null;
+  const note = !p.delivery_available ? "Email isn't connected on this server yet, so no briefs are sent. Your choice is saved."
+    : !p.weekly_brief ? "You won't get the brief by email. It stays available in the app."
+    : !verified ? "Verify your email address to receive it."
+    : `Next brief: ${fmtDateTime(p.next_brief_at)}.`;
+  return (
+    <Section id="brief-email-title" title="Weekly brief by email" description="Last week's confirmed changes, every Monday. Only you are affected by this choice.">
+      <label className="flex cursor-pointer items-start gap-3">
+        <input type="checkbox" className="mt-1 size-[18px] accent-[var(--blue)]" checked={p.weekly_brief} disabled={update.isPending}
+          onChange={(e) => update.mutate({ weekly_brief: e.target.checked }, { onError })} />
+        <span className="grid">
+          <b className="text-ink">Email me the weekly brief</b>
+          <span role="status" className="text-[0.86rem] text-steel">{note}</span>
+        </span>
+      </label>
+    </Section>
+  );
+}
+
 function NameForm({ id, label, initial, required, disabled, pending, onSave, hint }: {
   id: string; label: string; initial: string; required?: boolean; disabled?: boolean; pending: boolean;
   onSave: (value: string) => void; hint?: string;
@@ -94,6 +120,7 @@ export default function SettingsPage() {
           onSave={(name) => updateOrg.mutate({ name }, { onSuccess: () => toast.success("Workspace renamed"), onError: err })} />
       </Section>
       <AppearanceSection />
+      <BriefEmailSection orgId={orgId} verified={u?.email_verified ?? true} onError={err} />
 
       {u && (
         <Section id="profile-title" title="Your profile" description="Shown to teammates in this and your other workspaces.">

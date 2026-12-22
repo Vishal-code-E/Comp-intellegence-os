@@ -6,7 +6,7 @@ import { ProductPreview } from "@/components/marketing/product-preview";
 const FAQ = [
   {
     q: "Which pages can I track?",
-    a: "Public pricing pages that allow automated access. Discovery also lists product and release-note pages for reference; extracting changes from those is coming later. Private portals, logged-in pages and social accounts are out of scope.",
+    a: "Public pricing pages, product pages and release notes that allow automated access, including pages that load with JavaScript. Private portals, logged-in pages and social accounts are out of scope.",
   },
   {
     q: "How do I know a change is real?",
@@ -28,8 +28,8 @@ const FAQ = [
 
 const STEPS = [
   { n: "01", title: "Add a competitor", body: "Enter a website. Discovery reads its navigation and sitemap on our servers and suggests the pages worth watching, with the reason for each." },
-  { n: "02", title: "Choose what to monitor", body: "Pick pricing pages and how often to check them. You see how many checks that uses before anything is added." },
-  { n: "03", title: "Review confirmed changes", body: "Price moves, new plans and trial changes appear in the feed and the weekly brief, each with its before-and-after evidence." },
+  { n: "02", title: "Choose what to monitor", body: "Pick pricing, product and release-note pages, and how often to check them. You see how many checks that uses before anything is added." },
+  { n: "03", title: "Review confirmed changes", body: "Price moves, new plans, releases and product changes appear in the feed and the weekly brief, each with its before-and-after evidence." },
 ];
 
 const H2 = "text-[clamp(2.3rem,4vw,3.6rem)] font-normal leading-[1.16] tracking-[-0.06em] [&_em]:text-[#416daf]";

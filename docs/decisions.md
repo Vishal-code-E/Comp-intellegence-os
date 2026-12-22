@@ -104,13 +104,46 @@ founder/engineering decision.
   (`COMI_DISCOVERY_RATE_PER_ORG`, 10/hour). A job queued for 10 minutes is
   treated as lost (`discovery_lost`) so it cannot block new requests. With
   `COMI_INLINE_CHECKS` the job runs in-process (no broker needed locally).
-- Only pricing pages are extracted today; product and changelog suggestions
-  are informational until those extractors exist.
+- Pricing, product and changelog suggestions can all be monitored.
+
+## Product and changelog pages
+- `public_sources.adapter` is the page type (`pricing`, `product`,
+  `changelog`). The same address can be watched once per type. Fetching,
+  robots, budgets, evidence, two-check confirmation and delivery are shared;
+  only extraction (`extract/pages.py`) and comparison (`diff.py`) differ.
+- **Changelog**: one entry per dated or versioned heading (title, date). A
+  new entry is a `release` event. Entries that leave the page, older entries
+  that slide into view, edited notes and corrected titles are not events.
+- **Product**: one entry per titled section (heading and first sentence).
+  Added, removed or reworded sections are `feature_change` events; more than
+  eight at once is reported as one "page reworked" event.
+- Each entry is confirmed on its own, so a page that changes before every
+  check still confirms what stayed.
+- Deterministic heuristics, no LLM. Relative dates ("2 days ago") are not
+  read as dates, and a page with no entries is `extraction_empty`.
+
+## Trials
+- A trial without a paid subscription ends at its cycle end: checks,
+  discovery and analysis pause (`trial_ended`), reads and data stay. It
+  resumes when the workspace subscribes, or when the period end is moved.
+- Owners get `trial.ending` (3 days before) and
+  `trial.ended` emails, once per end date. `COMI_TRIAL_EXPIRY_ENABLED=false`
+  restores rolling trials.
+
+## Weekly brief email
+- `comi.weekly_briefs` runs hourly and queues on Mondays from
+  `COMI_WEEKLY_BRIEF_HOUR_UTC`, for the previous Monday to Sunday (UTC). One
+  email per member and week (unique key), to active members with a verified
+  address who have not opted out in Settings (on by default).
+- Not queued without a sender, while billing is paused, without monitored
+  pages, or more than 24 hours late, so connecting a provider never releases
+  a backlog of old briefs.
 
 ## Browser rendering
-- A check renders only when the plain HTML is a JavaScript shell (scripts
-  plus an empty app root or a "requires JavaScript" noscript) and the
-  pricing extractor finds nothing. The rendered HTML then goes through the
+- A check renders only when the page type's extractor finds nothing in the
+  plain HTML and the page is a JavaScript shell (scripts plus an empty app
+  root or a "requires JavaScript" noscript) or carries a client framework's
+  markers (a server-rendered frame around content loaded later). The rendered HTML then goes through the
   same extraction, observation, diff and confirmation path as plain HTML.
 - Isolation: Chromium runs in a separate `renderer` container with no
   network (`network_mode: none`), read-only root, all capabilities dropped,
@@ -120,6 +153,8 @@ founder/engineering decision.
   URL safety, DNS pinning and robots to each one. The private-host fixture
   allowlist is always off for browser work. Downloads, service workers,
   WebSockets, non-GET requests, subframes and images/fonts/media are refused.
+- Paste-and-analyze renders at most one page per analysis, waits up to 8 s
+  for the renderer, and charges the same browser-seconds budget.
 - Limits per render: 12 s from the renderer accepting the job, 24
   forwarded subrequests, 8 MB transferred, 3 MB HTML. A robots-disallowed
   subrequest is skipped; an unsafe destination or a bot challenge fails the
@@ -142,7 +177,7 @@ founder/engineering decision.
   minutes (`reconcile_renders`).
 - Failures keep quota and baselines intact: a failed, timed-out or
   unavailable render is a failed check (logical check released, no
-  observation, health `degraded`). A render that yields no prices is
+  observation, health `degraded`). A render that yields nothing is
   `extraction_empty`; browser time used is still charged. The outcome is
   `watches.render_status`; `watches.rendered` marks pages checked through
   the browser.
@@ -233,7 +268,7 @@ founder/engineering decision.
   started is above `COMI_COST_ALERT_SHARE_PCT` (20%) of its monthly price
   (plan plus add-on units). It is shown live in the console and queued once
   per organization and cycle as `admin.cost_alert` by `comi.cost_alerts`
-  (hourly). Delivering outbox messages (email, chat) is not built.
+  (hourly). Delivering it needs an outbox sender.
 - **Audit.** Pausing and resuming a source both require a reason and are
   audited with the actor (staff user, or the admin token) and request ID.
   Reading the console is not audited.
@@ -264,8 +299,7 @@ every signed-in screen reads and writes through `/v1`.
   picture and use-case cards are static illustrations, labelled as such.
   Mail is described as queued, never sent (invites, verification); the
   contact form says "received". Unsupported actions say they aren't
-  available (password change, ownership transfer, product/changelog
-  extraction).
+  available (password change, ownership transfer).
 
 New API (all tenant-scoped, RBAC-checked, CSRF on writes):
 
@@ -320,17 +354,16 @@ Screens and what they call:
 - **Watchlist / page history**: watches, usage, manual check, pause,
   resume, archive; `GET /watches/{id}` and events filtered by watch.
 - **Find pages** (MON-02): pick or create a competitor (with website),
-  `POST /competitors/{id}/discover`, poll the job, select pricing
-  candidates (product and release-note pages are listed, not selectable;
-  already-watched pages are marked), server projection
+  `POST /competitors/{id}/discover`, poll the job, select
+  candidates (already-watched pages are marked), server projection
   (`POST /usage/preview`), then create watches with per-page idempotency
   keys so a retried confirm never duplicates. Fallback: enter addresses.
 - **Change feed / evidence**: filters in the URL (type, competitor, dates,
   confidence), save toggles, source health; before/after observations,
   source, location, confidence, captured values.
 - **Weekly brief**: built in the browser from the summary and every event in
-  the window (`lib/brief.ts`, no invented lines), printable to PDF. Scheduled
-  generation and email delivery are not built.
+  the window (`lib/brief.ts`, no invented lines), printable to PDF. The
+  Monday email is built on the server (see "Weekly brief email").
 - **Team, Usage, Billing, Audit log, Settings, Admin**: existing endpoints
   plus the new ones above.
 
@@ -342,15 +375,13 @@ real memberships.
 
 ## Not built yet (deferred by plan)
 
-- Product and changelog extraction (discovery lists those pages; they
-  can't be monitored yet); gzip sitemaps; renderer pool.
+- Gzip sitemaps; renderer pool.
 - Delivery of outbox messages (`usage.alert`, `subscription.plan_changed`,
   `billing.*`, `admin.cost_alert`, `support.contact`, invites, verification),
-  scheduled weekly digests, notifications, history limits on the feed.
+  `trial.*`, `brief.weekly`): the sender interface exists, no email provider
+  is connected. In-app notifications, history limits on the feed.
 - Password change and reset, ownership transfer, workspace deletion.
 - S3/R2 evidence storage and retention pruning.
-- Trial expiry: a trial without a Stripe subscription keeps rolling over;
-  it should pause checks when the trial ends.
 
 ## Open before taking real payments (go-live checklist)
 

@@ -40,7 +40,7 @@ export default function WatchlistPage() {
       {u && <QuotaBanner usage={u} />}
       <QueryState query={watches} loadingLabel="Loading watchlist"
         isEmpty={(d) => d.filter((w) => w.status !== "archived").length === 0}
-        empty={<EmptyBlock title="No pages monitored yet"><Link className="font-bold text-cobalt" href={`/orgs/${orgId}/setup`}>Find a competitor&apos;s pricing pages</Link> to start.</EmptyBlock>}>
+        empty={<EmptyBlock title="No pages monitored yet"><Link className="font-bold text-cobalt" href={`/orgs/${orgId}/setup`}>Find a competitor&apos;s pages</Link> to start.</EmptyBlock>}>
         {(list) => {
           const current = list.filter((w) => w.status !== "archived");
           const q = query.trim().toLowerCase();

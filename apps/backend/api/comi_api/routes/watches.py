@@ -83,6 +83,7 @@ def watch_out(w: Watch, src: PublicSource, now: datetime | None = None,
     state, reason = display_status(w, src, now or utcnow(), billing_paused)
     return WatchOut(
         id=w.id, competitor_id=w.competitor_id, source_id=w.source_id, url=src.canonical_url,
+        page_type=src.adapter,
         render_profile=w.render_profile, interval_seconds=w.interval_seconds, status=state,
         rendered=w.rendered, render_status=w.render_status,
         status_reason=reason, next_due_at=w.next_due_at, last_checked_at=w.last_checked_at,
@@ -145,7 +146,7 @@ def create_watch(body: WatchCreate, request: Request, ctx: OrgContext = Depends(
     fetcher, robots = collectors()
     try:
         src = register_source(db, body.url, robots, locale=body.locale, region=body.region,
-                              render_profile=RENDER_PROFILE)
+                              render_profile=RENDER_PROFILE, page_type=body.page_type)
         db.commit()  # the shared source registry is tenant-neutral
     except UnsafeURLError as exc:
         db.rollback()
@@ -176,7 +177,7 @@ def create_watch(body: WatchCreate, request: Request, ctx: OrgContext = Depends(
         db.rollback()
         raise conflict("duplicate_watch", "this organization already watches this page")
     audit(db, request, "watch.created", actor_user_id=ctx.user_id, org_id=ctx.org_id, target=watch.id,
-          details={"url": src.canonical_url, "interval_seconds": interval, "competitor_id": str(comp.id)})
+          details={"url": src.canonical_url, "page_type": src.adapter, "interval_seconds": interval, "competitor_id": str(comp.id)})
     db.commit()
     return watch_out(watch, src)
 

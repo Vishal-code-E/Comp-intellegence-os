@@ -53,7 +53,12 @@ users.
 
 `COMI_OUTBOX_SENDER=none` keeps messages pending until a provider exists, so
 nothing is lost. To add an email provider, implement `Sender.send(topic,
-payload)` in `comi_worker/outbox.py` and select it in `get_sender`. Failures
+payload)` in `comi_worker/outbox.py` and select it in `get_sender`. The
+`trial.ending`, `trial.ended` and `brief.weekly` payloads are finished emails
+(`to`, `subject`, `text`, `html`); other topics still need a template. With
+`log`, finished emails are printed in the worker log. Trial emails and weekly
+briefs are only queued while a sender exists, so no stale backlog builds up;
+if customers cannot pay yet, set `COMI_TRIAL_EXPIRY_ENABLED=false`. Failures
 retry with exponential backoff (30 s doubling, max 6 h) and become `dead`
 after `COMI_OUTBOX_MAX_ATTEMPTS`.
 

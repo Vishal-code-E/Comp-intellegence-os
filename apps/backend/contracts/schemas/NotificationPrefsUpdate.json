@@ -1,0 +1,13 @@
+{
+  "properties": {
+    "weekly_brief": {
+      "title": "Weekly Brief",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "weekly_brief"
+  ],
+  "title": "NotificationPrefsUpdate",
+  "type": "object"
+}

@@ -1,4 +1,4 @@
-import { billingUnit, confidenceLabel, donutGradient, eventTitle, hostOf, parseFieldKey, percentChange, planName, priceText } from "../events";
+import { billingUnit, confidenceLabel, donutGradient, eventTitle, hostOf, pageItemText, parseFieldKey, percentChange, planName, priceText } from "../events";
 
 const price = (amount: number, extra: Record<string, unknown> = {}) => ({ amount_minor: amount, currency: "USD", price_kind: "amount", ...extra });
 
@@ -60,5 +60,26 @@ describe("event helpers", () => {
   it("builds an empty donut when there are no counts", () => {
     expect(donutGradient([])).toBe("conic-gradient(var(--line) 0 100%)");
     expect(donutGradient([{ color: "#000", count: 1 }, { color: "#fff", count: 3 }])).toBe("conic-gradient(#000 0.00% 25.00%, #fff 25.00% 100.00%)");
+  });
+});
+
+describe("release and product page events", () => {
+  const section = (title: string, summary: string) => ({ kind: "section", title, summary });
+  const title = (event_type: "release" | "feature_change", old_value: object | null, new_value: object | null) =>
+    eventTitle({ event_type, field_key: "sso|2026-12-01", old_value, new_value } as Parameters<typeof eventTitle>[0]);
+
+  it("names the entry or section", () => {
+    expect(title("release", null, { kind: "release", title: "SSO", date: "2026-12-01" })).toBe("Released: SSO");
+    expect(title("feature_change", null, section("Boards", "x"))).toBe("Added: Boards");
+    expect(title("feature_change", section("Boards", "x"), null)).toBe("Removed: Boards");
+    expect(title("feature_change", section("Boards", "x"), section("Boards", "y"))).toBe("Updated: Boards");
+    expect(title("feature_change", { kind: "page" }, { kind: "page" })).toBe("Product page reworked");
+  });
+
+  it("shows text instead of a price", () => {
+    expect(pageItemText(section("Boards", "Plan work."))).toEqual({ title: "Boards", detail: "Plan work." });
+    expect(pageItemText({ kind: "release", title: "SSO", date: "2026-12-01" })).toEqual({ title: "SSO", detail: "Dated 2026-12-01" });
+    expect(pageItemText({ kind: "page", sections: 12, added: ["A", "B"] })).toEqual({ title: "12 sections", detail: "New: A, B" });
+    expect(pageItemText(null)).toBeNull();
   });
 });

@@ -53,6 +53,9 @@ app.conf.update(
         "reconcile-billing": {"task": "comi.reconcile_billing", "schedule": 3600.0},
         "retry-billing-events": {"task": "comi.retry_billing_events", "schedule": 300.0},
         "cost-alerts": {"task": "comi.cost_alerts", "schedule": 3600.0},
+        "remind-trials": {"task": "comi.remind_trials", "schedule": 3600.0},
+        # Hourly, so a missed Monday run catches up the same day.
+        "weekly-briefs": {"task": "comi.weekly_briefs", "schedule": 3600.0},
         "prune-expired": {"task": "comi.prune_expired", "schedule": 86400.0},
     },
 )
@@ -143,12 +146,29 @@ def reconcile_reservations() -> int:
 
 @app.task(name="comi.roll_over_subscriptions")
 def roll_over_subscriptions() -> int:
-    """Advance due subscriptions to their next cycle and apply scheduled
-    plan changes (downgrades) at the boundary."""
+    """Advance due subscriptions to their next cycle, apply scheduled plan
+    changes (downgrades) at the boundary, and end unpaid trials."""
     from comi_worker.lifecycle import roll_over_due
 
     with session_scope() as session:
         return roll_over_due(session, utcnow())
+
+
+@app.task(name="comi.remind_trials")
+def remind_trials() -> int:
+    from comi_worker.lifecycle import remind_trials as remind
+
+    with session_scope() as session:
+        return remind(session, utcnow())
+
+
+@app.task(name="comi.weekly_briefs")
+def weekly_briefs() -> int:
+    """Queue Monday's brief emails (see briefs.py). No-op the rest of the week."""
+    from comi_worker.briefs import queue_weekly_briefs
+
+    with session_scope() as session:
+        return queue_weekly_briefs(session, utcnow(), settings)
 
 
 @app.task(name="comi.reconcile_billing")

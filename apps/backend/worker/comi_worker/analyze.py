@@ -25,6 +25,7 @@ from typing import Any
 from comi_worker.extract.pricing import ExtractionResult, PriceField, extract_pricing
 from comi_worker.fetch import FetchResult, Outcome, RequestBudget, SafeFetcher
 from comi_worker.normalize import PRICE_RE, clean_text
+from comi_worker.render import Renderer, RenderResult, needs_render
 from comi_worker.robots import RobotsPolicy
 from comi_worker.safety import UnsafeURLError, check_url
 
@@ -260,7 +261,9 @@ def _from_extraction(kind: str, result: ExtractionResult, url: str | None, tried
 
 
 def analyze(raw: str, fetcher: SafeFetcher, robots: RobotsPolicy | None = None,
-            budget: RequestBudget | None = None) -> Analysis:
+            budget: RequestBudget | None = None, renderer: Renderer | None = None) -> Analysis:
+    """``renderer`` opens a page whose prices only appear with JavaScript; at
+    most one page per analysis."""
     if len(raw) > MAX_INPUT_CHARS:
         return Analysis("invalid", "invalid", "That's too long to analyze. Paste just the pricing section.")
     kind = classify_input(raw)
@@ -286,11 +289,11 @@ def analyze(raw: str, fetcher: SafeFetcher, robots: RobotsPolicy | None = None,
         if len(sites) > 1:
             return Analysis(kind, "choose", "Several websites match that name. Pick the right one.",
                             competitor_name=name, candidates=sites)
-        result = _analyze_urls(kind, candidate_urls(sites[0], "url"), fetcher, robots, budget)
+        result = _analyze_urls(kind, candidate_urls(sites[0], "url"), fetcher, robots, budget, renderer)
         result.competitor_name = name
         return result
 
-    result = _analyze_urls(kind, candidate_urls(raw, kind), fetcher, robots, budget)
+    result = _analyze_urls(kind, candidate_urls(raw, kind), fetcher, robots, budget, renderer)
     if result.source_url:
         result.competitor_name = name_from_host(result.source_url)
     return result
@@ -311,10 +314,11 @@ def resolving_sites(urls: list[str], fetcher: SafeFetcher) -> list[str]:
 
 
 def _analyze_urls(kind: str, urls: list[str], fetcher: SafeFetcher, robots: RobotsPolicy,
-                  budget: RequestBudget) -> Analysis:
+                  budget: RequestBudget, renderer: Renderer | None = None) -> Analysis:
     tried: list[str] = []
     notes: list[str] = []
     blocked = False
+    needs_js = False
     best: Analysis | None = None
     for url in urls[:MAX_CANDIDATES]:
         if budget.remaining <= 0 or budget.expired():
@@ -343,7 +347,15 @@ def _analyze_urls(kind: str, urls: list[str], fetcher: SafeFetcher, robots: Robo
         if result.outcome != Outcome.ok:
             notes.append(f"{canonical}: {result.outcome.value} ({result.error or result.status_code})")
             continue
-        analysis = _from_extraction(kind, extract_pricing(result.body), result.final_url or canonical, tried)
+        body = result.body
+        if not needs_js and needs_render(result):
+            needs_js = True
+            rendered = renderer(result) if renderer else RenderResult("render_unavailable")
+            if rendered.status == "rendered":
+                body = rendered.html
+            else:
+                notes.append(f"{canonical}: {rendered.status}")
+        analysis = _from_extraction(kind, extract_pricing(body), result.final_url or canonical, tried)
         if analysis.status == "complete":
             analysis.warnings = notes + analysis.warnings
             return analysis
@@ -360,6 +372,8 @@ def _analyze_urls(kind: str, urls: list[str], fetcher: SafeFetcher, robots: Robo
     if best is not None:
         best.warnings = notes + best.warnings
         best.tried_urls = tried
+        if needs_js:
+            best.message = "That page loads its prices with JavaScript, and we couldn't read them."
         best.message += " Try pasting the pricing text instead."
         return best
     message = "We couldn't load that page. Check the link, or paste the pricing text instead."

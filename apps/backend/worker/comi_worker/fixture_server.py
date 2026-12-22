@@ -7,6 +7,7 @@ price change, cosmetic change, removal, blocking or failures exactly.
 Routes
   /robots.txt                     fixture robots policy (/private/ disallowed)
   /acme/pricing                   current version of the Acme scenario (ETag + 304)
+  /acme/changelog, /acme/product  release notes and product page (v1; any other version is v2)
   /jsonld/pricing                 schema.org JSON-LD pricing page
   /private/pricing                disallowed by robots.txt
   /blocked/pricing                403 with a CAPTCHA challenge page
@@ -99,6 +100,8 @@ def make_handler(state: FixtureState) -> type[BaseHTTPRequestHandler]:
                     self._send(200, (state.root / "robots.txt").read_bytes(), "text/plain")
             elif path == "/acme/pricing":
                 self._page(f"acme/pricing.{state.versions['acme']}.html")
+            elif path in ("/acme/changelog", "/acme/product"):
+                self._page(f"{path[1:]}.{'v1' if state.versions['acme'] == 'v1' else 'v2'}.html")
             elif path == "/jsonld/pricing":
                 self._page("jsonld/pricing.html")
             elif path == "/private/pricing":

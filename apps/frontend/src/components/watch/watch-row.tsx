@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { Td } from "@/components/ui/table";
 import type { Schemas } from "@/lib/api/client";
+import { PAGE_TYPE_LABEL } from "@/lib/discovery";
 import { hostOf } from "@/lib/events";
 import { explainPolicy } from "@/lib/explain";
 import { fmtDate, fmtDateTime, fmtInterval, fmtRelative } from "@/lib/format";
@@ -112,6 +113,7 @@ export function WatchRow({ w, competitor, usage }: { w: Watch; competitor: strin
         <a href={w.url} target="_blank" rel="noreferrer noopener" className="mt-0.5 block break-all text-[0.84rem] font-normal text-steel hover:text-cobalt">
           {hostOf(w.url)}
         </a>
+        <span className="block text-[0.8rem] text-steel">{PAGE_TYPE_LABEL[w.page_type]}</span>
       </Td>
       <Td className="min-w-[190px]">
         <StatusBadge status={w.status} reason={w.status_reason} />

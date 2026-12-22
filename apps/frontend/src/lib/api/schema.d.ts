@@ -290,6 +290,27 @@ export interface paths {
         patch: operations["update_member_v1_orgs__org_id__members__user_id__patch"];
         trace?: never;
     };
+    "/v1/orgs/{org_id}/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Notifications */
+        get: operations["read_notifications_v1_orgs__org_id__notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Notifications
+         * @description The caller's own weekly brief email, on or off.
+         */
+        patch: operations["update_notifications_v1_orgs__org_id__notifications_patch"];
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/invites": {
         parameters: {
             query?: never;
@@ -1379,6 +1400,8 @@ export interface components {
              * @default false
              */
             cancel_at_period_end?: boolean;
+            /** Trial Ends At */
+            trial_ends_at?: string | null;
         };
         /** Catalog */
         Catalog: {
@@ -2207,6 +2230,26 @@ export interface components {
             /** Remaining */
             remaining: number | null;
         };
+        /**
+         * NotificationPrefs
+         * @description The caller's own email choices in this workspace.
+         */
+        NotificationPrefs: {
+            /** Weekly Brief */
+            weekly_brief: boolean;
+            /** Delivery Available */
+            delivery_available: boolean;
+            /**
+             * Next Brief At
+             * Format: date-time
+             */
+            next_brief_at: string;
+        };
+        /** NotificationPrefsUpdate */
+        NotificationPrefsUpdate: {
+            /** Weekly Brief */
+            weekly_brief: boolean;
+        };
         /** ObservationOut */
         ObservationOut: {
             /**
@@ -2861,6 +2904,12 @@ export interface components {
             /** Url */
             url: string;
             /**
+             * Page Type
+             * @default pricing
+             * @enum {string}
+             */
+            page_type?: "pricing" | "product" | "changelog";
+            /**
              * Locale
              * @default
              */
@@ -2892,6 +2941,11 @@ export interface components {
             source_id: string;
             /** Url */
             url: string;
+            /**
+             * Page Type
+             * @enum {string}
+             */
+            page_type: "pricing" | "product" | "changelog";
             /** Render Profile */
             render_profile: string;
             /**
@@ -3484,6 +3538,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_notifications_v1_orgs__org_id__notifications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPrefs"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_notifications_v1_orgs__org_id__notifications_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationPrefsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPrefs"];
                 };
             };
             /** @description Validation Error */

@@ -57,14 +57,21 @@ def source_cap_minor(source: PublicSource) -> int:
     return get_settings().source_daily_cost_cap_minor if cap is None else cap
 
 
-def check_browser_render(session: Session, org_id: uuid.UUID, source: PublicSource, estimated_seconds: int,
-                         now: datetime) -> Decision:
+def check_browser_allowance(session: Session, org_id: uuid.UUID, estimated_seconds: int, now: datetime) -> Decision:
     allowance = plans.limit(session, org_id, plans.BROWSER_SECONDS, now)
     if not allowance:
         return Decision(False, "no_browser_allowance")
     cycle = plans.current_cycle(session, org_id, now)
     if _booked_seconds(session, org_id, cycle, ("reserved", "committed")) + estimated_seconds > allowance:
         return Decision(False, "browser_seconds_exhausted")
+    return Decision(True)
+
+
+def check_browser_render(session: Session, org_id: uuid.UUID, source: PublicSource, estimated_seconds: int,
+                         now: datetime) -> Decision:
+    decision = check_browser_allowance(session, org_id, estimated_seconds, now)
+    if not decision.allowed:
+        return decision
     if source_cost_today_minor(session, source.id, now) >= source_cap_minor(source):
         return Decision(False, "source_cost_cap_reached")
     return Decision(True)

@@ -35,7 +35,7 @@ export function buildBrief(summary: Schemas["EventSummary"], events: FeedEvent[]
     summary.total < summary.previous_total ? `, down from ${summary.previous_total}` : ", the same as the period before";
   const headline = `${plural(summary.total, "confirmed change")} across ${plural(summary.by_competitor.length, "competitor")} in the last ${summary.days} days${compared}. Most were ${top.join(" and ")}.`;
 
-  // Largest price moves first, then plan launches and removals.
+  // Largest price moves first, then plan launches and removals, then releases and product changes.
   const moves = events
     .filter((e) => e.event_type === "price_increase" || e.event_type === "price_decrease")
     .map((e) => ({ e, pct: Math.abs(percentChange(e.old_value, e.new_value) ?? 0) }))
@@ -47,5 +47,10 @@ export function buildBrief(summary: Schemas["EventSummary"], events: FeedEvent[]
     .slice(0, 2)
     .map((e) => `${e.competitor_name}: ${eventTitle(e)}.`);
 
-  return { headline, highlights: [...moves, ...plans], counts, priceChanges, groups };
+  const product = events
+    .filter((e) => e.event_type === "release" || e.event_type === "feature_change")
+    .slice(0, 3)
+    .map((e) => `${e.competitor_name}: ${eventTitle(e)}.`);
+
+  return { headline, highlights: [...moves, ...plans, ...product].slice(0, 6), counts, priceChanges, groups };
 }

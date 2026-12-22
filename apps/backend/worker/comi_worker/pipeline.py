@@ -10,6 +10,7 @@ run_check: one physical fetch for (source, slot) under a lease, then
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import uuid
 from dataclasses import dataclass, field, replace
@@ -33,9 +34,9 @@ from comi_core.models import (
     utcnow,
 )
 from comi_core.settings import Settings, get_settings
-from comi_worker.diff import FieldSnapshot, canonical_hash, compare
+from comi_worker.diff import FieldSnapshot, canonical_hash
 from comi_worker.evidence import EvidenceStore
-from comi_worker.extract.pricing import PARSER_VERSION, extract_pricing
+from comi_worker.extract.adapters import ADAPTERS
 from comi_worker.fetch import FetchResult, Outcome, SafeFetcher
 from comi_worker.ledger import record_resources
 from comi_worker.render import Renderer, RenderResult, needs_render, render_remotely
@@ -66,14 +67,17 @@ def register_source(
     locale: str = "",
     region: str = "",
     render_profile: str = "http",
+    page_type: str = "pricing",
     settings: Settings | None = None,
 ) -> PublicSource:
     """Raises UnsafeURLError for unsafe URLs. Returns the (possibly existing)
-    source with its policy decision recorded."""
+    source with its policy decision recorded. The same URL watched as two page
+    types is two sources: each has its own extractor and baseline."""
+    version = ADAPTERS[page_type].version
     settings = settings or get_settings()
     vetted = check_url(url, robots.fetcher.resolver, settings.private_host_allowlist)
     canonical = vetted.url.url
-    key = source_key(canonical, locale, region, render_profile, PARSER_VERSION)
+    key = source_key(canonical, locale, region, render_profile, version)
     existing = session.execute(select(PublicSource).where(PublicSource.source_key == key)).scalar_one_or_none()
     if existing is not None and existing.policy_status != "pending":
         return existing
@@ -87,7 +91,7 @@ def register_source(
         .values(
             id=uuid.uuid4(), source_key=key, canonical_url=canonical, host=vetted.url.host,
             locale=locale, region=region, render_profile=render_profile,
-            extractor_version=PARSER_VERSION, policy_status=policy, policy_reason=decision.reason,
+            extractor_version=version, adapter=page_type, policy_status=policy, policy_reason=decision.reason,
             robots_checked_at=utcnow(), health_status=health,
         )
         .on_conflict_do_update(
@@ -231,7 +235,7 @@ def run_check(
         return _finish(session, run, source, "failed", served_watch_ids, result=result)
 
     eligible = watch_ids
-    if needs_render(result):
+    if needs_render(result, ADAPTERS[source.adapter].extract):
         # These validators describe the static shell, whose 304 says nothing
         # about the content hydrated by JavaScript.
         source.etag = source.last_modified = None
@@ -349,7 +353,7 @@ def _finish(
 def _observe(
     session: Session, source: PublicSource, run: FetchRun, result: FetchResult, evidence: EvidenceStore
 ) -> tuple[Observation, str]:
-    extraction = extract_pricing(result.body)
+    extraction = ADAPTERS[source.adapter].extract(result.body)
     snapshots = [
         FieldSnapshot(f.field_key, f.plan_key, f.normalized(), f.confidence, f.method) for f in extraction.fields
     ]
@@ -427,6 +431,11 @@ def _evaluate(
         source.candidate_hash, source.candidate_count = None, 0
         return
 
+    adapter = ADAPTERS[source.adapter]
+    if adapter.per_item:
+        _confirm_items(session, source, baseline, obs, outcome, settings, now)
+        return
+
     if source.candidate_hash == obs.normalized_hash:
         source.candidate_count += 1
         pending = _pending_events(session, source.id)
@@ -437,7 +446,7 @@ def _evaluate(
         for ev in _pending_events(session, source.id):
             ev.confirmation_state = "dismissed"
         session.flush()
-        changes = compare(_snapshots(session, baseline.id), _snapshots(session, obs.id), obs.status)
+        changes = adapter.compare(_snapshots(session, baseline.id), _snapshots(session, obs.id), obs.status)
         pending = []
         for ch in changes:
             ev = ChangeEvent(
@@ -462,6 +471,60 @@ def _evaluate(
             # events never replace a valid baseline.
             source.baseline_observation_id = obs.id
             source.candidate_hash, source.candidate_count = None, 0
+
+
+def _signature(event_type: str, field_key: str, new_value: dict | None) -> str:
+    return json.dumps([event_type, field_key, new_value], sort_keys=True)
+
+
+def _confirm_items(
+    session: Session, source: PublicSource, baseline: Observation, obs: Observation, outcome: CheckOutcome,
+    settings: Settings, now: datetime,
+) -> None:
+    """Confirm each change by itself. A changelog that gains an entry between
+    every two checks never shows the same page twice, so waiting for two
+    identical observations would never confirm anything.
+
+    The baseline moves once nothing is left to confirm. Until then, changes
+    already confirmed against it are skipped, so each is reported once."""
+    done = {
+        _signature(e.event_type, e.field_key, e.new_value) for e in session.execute(
+            select(ChangeEvent).where(ChangeEvent.source_id == source.id, ChangeEvent.confirmation_state == "confirmed",
+                                      ChangeEvent.old_observation_id == baseline.id)).scalars()
+    }
+    changes = {
+        sig: ch for ch in ADAPTERS[source.adapter].compare(
+            _snapshots(session, baseline.id), _snapshots(session, obs.id), obs.status)
+        if (sig := _signature(ch.event_type, ch.field_key, ch.new_value)) not in done
+    }
+    pending = {_signature(e.event_type, e.field_key, e.new_value): e for e in _pending_events(session, source.id)}
+    for sig, ev in pending.items():
+        if sig not in changes:
+            ev.confirmation_state = "dismissed"
+    session.flush()  # frees the one-pending-event-per-field index
+    events = []
+    for sig, ch in changes.items():
+        ev = pending.get(sig)
+        if ev is not None:
+            ev.confirmations += 1
+            ev.last_seen_observation_id = obs.id
+        else:
+            ev = ChangeEvent(
+                source_id=source.id, old_observation_id=baseline.id, new_observation_id=obs.id,
+                last_seen_observation_id=obs.id, event_type=ch.event_type, field_key=ch.field_key,
+                old_value=ch.old_value, new_value=ch.new_value,
+                confidence=Decimal(str(round(ch.confidence, 3))), confirmations=1,
+            )
+            session.add(ev)
+            session.flush()
+            outcome.events_created.append(ev.id)
+        events.append(ev)
+    for ev in events:
+        if ev.confirmations >= settings.confirmations_required:
+            ev.confirmation_state, ev.confirmed_at = "confirmed", now
+            outcome.events_confirmed.append(ev.id)
+    if obs.status == "complete" and len(outcome.events_confirmed) == len(events):
+        source.baseline_observation_id = obs.id
 
 
 def _deliver(session: Session, source_id: uuid.UUID, watch_ids: list[uuid.UUID]) -> int:

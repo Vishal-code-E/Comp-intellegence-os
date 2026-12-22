@@ -89,6 +89,19 @@
       "default": false,
       "title": "Cancel At Period End",
       "type": "boolean"
+    },
+    "trial_ends_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Trial Ends At"
     }
   },
   "required": [

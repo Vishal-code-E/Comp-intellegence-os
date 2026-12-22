@@ -9,11 +9,51 @@ from datetime import timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from comi_core.db import session_scope
 from comi_core.models import FetchRun, PublicSource, QuotaReservation, Watch, utcnow
 from comi_worker import guardrails, plans, quota
 from comi_worker.fetch import FetchResult
 from comi_worker.ledger import allocate_costs, record_resources
 from comi_worker.render import TIMEOUT_SECONDS, Renderer, RenderResult
+
+
+def _lock_budget(session: Session, org_id: uuid.UUID) -> None:
+    # This namespace is only used by browser budget writers. It serializes
+    # concurrent renders without locking scheduler rows.
+    session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(str(org_id), 17041))))
+
+
+def render_for_analysis(org_id: uuid.UUID, renderer: Renderer, initial: FetchResult) -> RenderResult:
+    """Render a page for paste-and-analyze, charged to the organization's
+    browser seconds like a check's render. Like the rest of an analysis it is
+    not in the resource ledger (there is no source to attach it to)."""
+    with session_scope() as session:
+        now = utcnow()
+        _lock_budget(session, org_id)
+        decision = guardrails.check_browser_allowance(session, org_id, TIMEOUT_SECONDS, now)
+        if not decision.allowed:
+            return RenderResult(decision.reason or "no_browser_allowance")
+        hold = QuotaReservation(
+            org_id=org_id, period=plans.current_cycle(session, org_id, now).key,
+            logical_check_id=f"render:analyze:{uuid.uuid4()}", metric=plans.BROWSER_SECONDS,
+            quantity=TIMEOUT_SECONDS,
+        )
+        session.add(hold)
+        session.flush()
+        hold_id = hold.id
+    result = renderer(initial)
+    with session_scope() as session:
+        hold = session.get(QuotaReservation, hold_id)
+        if hold is not None and result.attempted:
+            hold.quantity = _charged_seconds(result)
+            quota.commit(session, hold, None)
+        elif hold is not None:
+            quota.release(session, hold)
+    return result
+
+
+def _charged_seconds(result: RenderResult) -> int:
+    return math.ceil(max(1, min(result.duration_ms, TIMEOUT_SECONDS * 1000)) / 1000)
 
 
 def render_check(
@@ -27,9 +67,7 @@ def render_check(
         now = utcnow()
         holds = []
         for org_id in org_ids:
-            # This namespace is only used by browser budget writers. It
-            # serializes concurrent renders without locking scheduler rows.
-            budget.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(str(org_id), 17041))))
+            _lock_budget(budget, org_id)
             decision = guardrails.check_browser_render(budget, org_id, source, TIMEOUT_SECONDS, now)
             if not decision.allowed:
                 denied[org_id] = decision.reason
@@ -79,7 +117,7 @@ def settle_render(session: Session, render_id: uuid.UUID, result: RenderResult, 
     org_ids = []
     for hold in session.scalars(select(QuotaReservation).where(QuotaReservation.fetch_run_id == render_id)):
         if result.attempted:
-            hold.quantity = math.ceil(run.browser_ms / 1000)
+            hold.quantity = _charged_seconds(result)
             quota.commit(session, hold, render_id)
             org_ids.append(hold.org_id)
         else:

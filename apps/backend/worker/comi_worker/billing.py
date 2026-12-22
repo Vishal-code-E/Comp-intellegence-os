@@ -470,15 +470,27 @@ class BillingState:
 REASON_TEXT = {
     "payment_failed": "A payment failed. Checks continue until the grace period ends.",
     "payment_overdue": "Checks are paused because a payment is overdue. Your data and history are kept.",
+    "trial_ended": "Checks are paused because the free trial ended. Your data and history are kept.",
     "subscription_canceled": "Checks are paused because the subscription was canceled. Your data is kept.",
     "subscription_paused": "Checks are paused because the subscription is paused. Your data is kept.",
 }
 
 
+def trial_ends_at(sub: Subscription) -> datetime | None:
+    """When checks stop unless someone subscribes; None if that can't happen
+    (a subscription exists, or trials are set to roll over)."""
+    if sub.provider_subscription_id or sub.status != "trialing" or not get_settings().trial_expiry_enabled:
+        return None
+    return sub.current_period_end
+
+
 def billing_state(sub: Subscription | None, now: datetime) -> BillingState:
     """Whether new checks may run. Read access is never affected."""
-    if sub is None or not sub.provider_subscription_id:
-        return BillingState("ok")  # trial or manually provisioned
+    if sub is None:
+        return BillingState("ok")
+    if not sub.provider_subscription_id:  # trial or manually provisioned
+        ends = trial_ends_at(sub)
+        return BillingState("paused", "trial_ended") if ends is not None and ends <= now else BillingState("ok")
     if sub.status == "canceled":
         return BillingState("paused", "subscription_canceled")
     if sub.status == "paused":

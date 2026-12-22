@@ -1,5 +1,9 @@
-"""Outbox delivery (verification and invite emails, change, usage and billing
-alerts, contact messages).
+"""Outbox delivery (verification and invite emails, weekly briefs, trial
+notices, change, usage and billing alerts, contact messages).
+
+Weekly briefs and trial notices are complete emails: their payload is
+``{"to", "subject", "text", "html", ...}`` (see mail.py), so a provider's
+sender passes those four fields on and needs no templates for them.
 
 Rows are written in the same transaction as the business change, then the
 relay hands them to a sender. A failed send is retried with exponential
@@ -33,6 +37,10 @@ class LogSender:
     """Development only: logs the message and treats it as delivered."""
 
     def send(self, topic: str, payload: dict) -> None:
+        if "subject" in payload:
+            log.info("outbox %s\nTo: %s\nSubject: %s\n\n%s", topic, payload["to"], payload["subject"],
+                     payload["text"])
+            return
         log.info("outbox %s %s", topic, payload)
 
 

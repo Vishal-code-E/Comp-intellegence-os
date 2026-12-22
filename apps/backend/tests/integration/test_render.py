@@ -1,3 +1,4 @@
+from functools import partial
 from pathlib import Path
 
 import httpx
@@ -5,9 +6,11 @@ from sqlalchemy import select
 
 from comi_core.models import Entitlement, FetchRun, ResourceLedger, Watch, utcnow
 from comi_worker import guardrails, plans, quota
+from comi_worker.analyze import analyze
 from comi_worker.fetch import SafeFetcher
 from comi_worker.pipeline import register_source
 from comi_worker.render import TIMEOUT_SECONDS, RenderResult
+from comi_worker.render_check import render_for_analysis
 from comi_worker.robots import RobotsPolicy
 from comi_worker.scheduler import WorkItem, execute, plan_due
 
@@ -116,5 +119,34 @@ def test_rendered_page_without_prices_is_a_health_issue(session, settings, evide
         # The logical check is not charged; the browser time that was used is.
         assert quota.used(session, watch.org_id, cycle.key) == 0
         assert guardrails.browser_seconds_used(session, watch.org_id, cycle) == 2
+    finally:
+        fetcher.close()
+
+
+def test_analysis_renders_a_javascript_page_within_the_browser_budget(session, settings):
+    org = make_org(session)
+    session.add(Entitlement(org_id=org.id, metric=plans.BROWSER_SECONDS, limit_value=TIMEOUT_SECONDS + 1,
+                            source="plan", effective_from=utcnow()))
+    session.commit()
+    fetcher = SafeFetcher(settings, resolver=lambda *_: ["93.184.216.34"], transport=httpx.MockTransport(
+        lambda r: httpx.Response(404 if r.url.path == "/robots.txt" else 200, content=SHELL)))
+
+    def used():
+        return guardrails.browser_seconds_used(session, org.id, plans.current_cycle(session, org.id, utcnow()))
+
+    def run(result):
+        try:
+            return analyze("https://vendor.example/pricing", fetcher,
+                           renderer=partial(render_for_analysis, org.id, lambda _: result))
+        finally:
+            session.expire_all()
+
+    try:
+        busy = run(RenderResult("render_unavailable"))
+        assert busy.status == "empty" and "JavaScript" in busy.message and used() == 0
+        done = run(RenderResult("rendered", PRICING, duration_ms=2_250, attempted=True))
+        assert done.can_track and done.plans[0].name == "Free" and used() == 3
+        over = run(RenderResult("rendered", PRICING, duration_ms=1_000, attempted=True))
+        assert not over.plans and any("browser_seconds_exhausted" in w for w in over.warnings) and used() == 3
     finally:
         fetcher.close()

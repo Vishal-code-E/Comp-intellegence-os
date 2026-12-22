@@ -102,7 +102,8 @@ export default function BriefPage() {
               <div className="sm-print-avoid"><Breakdown counts={brief.counts} title="By type" /></div>
             </div>
             <p className="text-[0.84rem] text-steel">
-              Generated {fmtDate(new Date().toISOString())} from confirmed events only. Each change links to its evidence.
+              Generated {fmtDate(new Date().toISOString())} from confirmed events only. Each change links to its evidence.{" "}
+              <Link href={`/orgs/${orgId}/settings`} className="sm-no-print font-bold text-cobalt">Weekly brief by email</Link>
             </p>
           </article>
         )}

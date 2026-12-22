@@ -1,6 +1,6 @@
 import { ExternalLink } from "lucide-react";
 import type { Schemas } from "@/lib/api/client";
-import { billingUnit, confidenceLabel, hostOf, priceText } from "@/lib/events";
+import { billingUnit, confidenceLabel, hostOf, pageItem, pageItemText, priceText } from "@/lib/events";
 import { fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +14,12 @@ function sideValue(ev: Detail, side: "before" | "after") {
   return { price: priceText(shown, ev.field_key), unit: billingUnit(ev.field_key, f ?? value) };
 }
 
+/** Text for one side of a release or product-page change. */
+function sideText(ev: Detail, side: "before" | "after") {
+  const shown = pageItemText(side === "before" ? ev.old_value : ev.new_value);
+  return shown ?? { title: side === "before" ? "Not on the page" : "Removed", detail: "" };
+}
+
 /** Previous vs confirmed observation (the handoff's evidence screen). Captured
  * page text is rendered as plain text, never as HTML. */
 export function ObservationPair({ ev }: { ev: Detail }) {
@@ -24,13 +30,16 @@ export function ObservationPair({ ev }: { ev: Detail }) {
   return (
     <div className="grid gap-4 tablet:grid-cols-2">
       {sides.map(({ key, label, fresh }) => {
-        const v = sideValue(ev, key);
+        const item = pageItem(ev) ? sideText(ev, key) : null;
+        const v = item ? null : sideValue(ev, key);
         return (
           <section key={key} aria-labelledby={`obs-${key}`}
             className={cn("min-w-0 rounded-2xl border p-5 tablet:p-6", fresh ? "border-selected-line bg-selected text-cobalt" : "border-line bg-card")}>
             <h2 id={`obs-${key}`} className="text-[0.88rem] font-normal tracking-normal text-current">{label}</h2>
-            <p className="mt-1 text-[2.4rem] font-bold leading-[1.15] tracking-[-0.055em] text-current tablet:text-[3.3rem]">{v.price}</p>
-            {v.unit && <p className="mt-1 text-current">{v.unit}</p>}
+            {item && <p className="mt-1 text-[1.3rem] font-bold leading-[1.25] tracking-[-0.03em] text-current [overflow-wrap:anywhere]">{item.title}</p>}
+            {item?.detail && <p className="mt-1.5 text-current [overflow-wrap:anywhere]">{item.detail}</p>}
+            {v && <p className="mt-1 text-[2.4rem] font-bold leading-[1.15] tracking-[-0.055em] text-current tablet:text-[3.3rem]">{v.price}</p>}
+            {v?.unit && <p className="mt-1 text-current">{v.unit}</p>}
             <p className="mt-1 text-[0.84rem] text-current">{fmtDateTime(ev[key].captured_at)}</p>
           </section>
         );

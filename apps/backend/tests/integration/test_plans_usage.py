@@ -666,6 +666,8 @@ def test_roll_over_advances_cycles_without_changes(api):
     org_id = create_org(owner)
     start = utcnow() - timedelta(days=65)
     set_period(org_id, start, plans.add_months(start))
+    with session_scope() as db:  # paid: a trial would end instead (test_trial_and_briefs)
+        db.execute(update(Subscription).where(Subscription.org_id == uuid.UUID(org_id)).values(status="active"))
     expected, cycles = start, 0
     while plans.add_months(expected) <= utcnow():
         expected, cycles = plans.add_months(expected), cycles + 1

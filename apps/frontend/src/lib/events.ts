@@ -94,8 +94,34 @@ export function percentChange(oldValue: Value, newValue: Value): number | null {
   return Math.round(((b - a) / a) * 100);
 }
 
+const text = (v: unknown) => (typeof v === "string" ? v : "");
+
+/** What a release or product-page event is about, or null for pricing events.
+ * ``item`` is the entry or section title; "page" is a whole-page rework. */
+export function pageItem(e: Pick<FeedEvent, "old_value" | "new_value">): { kind: "release" | "section" | "page"; item: string } | null {
+  const value = e.new_value ?? e.old_value;
+  const kind = value?.kind;
+  return kind === "release" || kind === "section" || kind === "page" ? { kind, item: text(value?.title) } : null;
+}
+
+/** The text shown for one side of a release or product-page event. */
+export function pageItemText(value: Value): { title: string; detail: string } | null {
+  if (!value) return null;
+  if (value.kind === "page") {
+    const n = Number(value.sections ?? 0);
+    const names = (key: string) => (Array.isArray(value[key]) ? (value[key] as unknown[]).map(text).filter(Boolean).join(", ") : "");
+    const detail = names("added") ? `New: ${names("added")}` : names("removed") ? `No longer there: ${names("removed")}` : "";
+    return { title: `${n} section${n === 1 ? "" : "s"}`, detail };
+  }
+  return { title: text(value.title), detail: text(value.summary) || (text(value.date) && `Dated ${text(value.date)}`) };
+}
+
 /** One-line headline for an event, e.g. "Pro plan increased by 20%". */
 export function eventTitle(e: Pick<FeedEvent, "event_type" | "field_key" | "old_value" | "new_value">, plan?: string | null): string {
+  const page = pageItem(e);
+  if (page?.kind === "release") return `Released: ${page.item}`;
+  if (page?.kind === "page") return "Product page reworked";
+  if (page) return `${!e.old_value ? "Added" : !e.new_value ? "Removed" : "Updated"}: ${page.item}`;
   const name = planName(e.field_key, plan);
   const pct = percentChange(e.old_value, e.new_value);
   switch (e.event_type) {
