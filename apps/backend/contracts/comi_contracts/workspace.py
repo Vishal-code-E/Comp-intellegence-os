@@ -117,7 +117,7 @@ class ContactIn(BaseModel):
 
 
 class ContactAccepted(BaseModel):
-    # The message is stored for the team. Email delivery is not built yet, so
-    # this never claims the message was emailed.
+    # The message is stored and then emailed to the team, which can take a
+    # while (or need email to be connected), so this never claims it was sent.
     status: Literal["received"] = "received"
     reference: uuid.UUID

@@ -1,0 +1,98 @@
+{
+  "description": "Everything stored about the caller as a person (GDPR access request).",
+  "properties": {
+    "exported_at": {
+      "format": "date-time",
+      "title": "Exported At",
+      "type": "string"
+    },
+    "profile": {
+      "additionalProperties": true,
+      "title": "Profile",
+      "type": "object"
+    },
+    "sign_in_methods": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Sign In Methods",
+      "type": "array"
+    },
+    "memberships": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Memberships",
+      "type": "array"
+    },
+    "invitations": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Invitations",
+      "type": "array"
+    },
+    "sessions": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Sessions",
+      "type": "array"
+    },
+    "saved_changes": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Saved Changes",
+      "type": "array"
+    },
+    "notifications": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Notifications",
+      "type": "array"
+    },
+    "support_messages": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Support Messages",
+      "type": "array"
+    },
+    "audit_events": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Audit Events",
+      "type": "array"
+    },
+    "audit_events_total": {
+      "title": "Audit Events Total",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "exported_at",
+    "profile",
+    "sign_in_methods",
+    "memberships",
+    "invitations",
+    "sessions",
+    "saved_changes",
+    "notifications",
+    "support_messages",
+    "audit_events",
+    "audit_events_total"
+  ],
+  "title": "AccountExport",
+  "type": "object"
+}

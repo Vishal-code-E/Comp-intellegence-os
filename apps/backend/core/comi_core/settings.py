@@ -52,10 +52,25 @@ class Settings(BaseSettings):
     # Paste-and-analyze results for links and names are cached (public page
     # data, shared across organizations) for this many seconds; 0 disables.
     analyze_cache_ttl_s: int = 900
-    # Outbox delivery: "log" logs and marks messages sent (development only);
+    # Email delivery: "smtp" (any provider) or "resend" (over HTTPS, for hosts
+    # that block SMTP). "log" logs and marks messages sent (development only);
     # "none" keeps them pending until a provider is configured.
     outbox_sender: str = "log"
     outbox_max_attempts: int = 8
+    # Sender of every email, e.g. "compeior <hello@example.com>". The domain
+    # needs the provider's SPF and DKIM records.
+    email_from: str = ""
+    email_reply_to: str = ""
+    # Where contact messages, cost alerts and chargebacks go. Empty: they
+    # wait in the outbox.
+    team_email: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    # "starttls" (port 587), "tls" (port 465) or "none" (local test servers).
+    smtp_security: Literal["starttls", "tls", "none"] = "starttls"
+    resend_api_key: str = ""
     # Retention (days) for rows nothing reads after they expire or complete.
     retention_sessions_days: int = 30
     retention_idempotency_days: int = 2
@@ -63,6 +78,7 @@ class Settings(BaseSettings):
     retention_discovery_jobs_days: int = 30
     # Webhook bodies hold billing names and emails; the event row is kept.
     retention_billing_payload_days: int = 90
+    retention_notifications_read_days: int = 90
 
     # Comma separated hostnames that may resolve to private IPs.
     # For the deterministic fixture server only; must be empty in production.
@@ -92,6 +108,12 @@ class Settings(BaseSettings):
     session_ttl_hours: int = 24 * 14
     invite_ttl_hours: int = 24 * 7
     email_verify_ttl_hours: int = 48
+    # Password reset links work once, for this long.
+    password_reset_ttl_minutes: int = 60
+    password_reset_rate_per_ip: str = "10/hour"
+    password_reset_rate_per_email: str = "3/hour"
+    # Personal data downloads, per user.
+    account_export_rate_per_user: str = "10/hour"
     # argon2id cost (defaults are argon2-cffi's RFC 9106 "low memory" profile).
     argon2_time_cost: int = 3
     argon2_memory_kib: int = 65536
@@ -103,7 +125,7 @@ class Settings(BaseSettings):
     manual_check_rate_per_watch: str = "6/hour"
     # Each discovery crawls up to 28 requests and is charged to the organization.
     discovery_rate_per_org: str = "10/hour"
-    # Public contact form: messages are stored for the team (no email relay yet).
+    # Public contact form: messages go to team_email.
     contact_rate_per_ip: str = "5/hour"
     # Paste-and-analyze: link and name inputs fetch up to 12 requests each; pasted text is free.
     analyze_rate_per_org: str = "30/hour"

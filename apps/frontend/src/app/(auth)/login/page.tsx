@@ -32,12 +32,14 @@ function LoginForm() {
       <div className="grid gap-5">
         {params.get("expired") && <Alert tone="warning" title="Your session ended">Sign in again to continue.</Alert>}
         {params.get("verified") && <Alert tone="info" title="Email verified">You can sign in now.</Alert>}
+        {params.get("reset") && <Alert tone="info" title="Password changed">Sign in with your new password.</Alert>}
         <SsoButtons />
         <form onSubmit={submit} className="grid gap-4" noValidate>
           <Field label="Email address" htmlFor="email">
             <Input id="email" type="email" autoComplete="email" placeholder="alex@company.com" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
-          <Field label="Password" htmlFor="password">
+          <Field label="Password" htmlFor="password"
+            hint={<Link className="font-bold text-cobalt hover:underline" href="/forgot-password">Forgot password?</Link>}>
             <Input id="password" type="password" autoComplete="current-password" required value={password}
               onChange={(e) => setPassword(e.target.value)} />
           </Field>

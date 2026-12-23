@@ -139,6 +139,35 @@ founder/engineering decision.
   pages, or more than 24 hours late, so connecting a provider never releases
   a backlog of old briefs.
 
+## Email and notifications
+- **Two readers of one outbox.** Change, usage and billing events become in-app
+  notifications (`inbox.py`), and usage and billing ones are also emailed to
+  owners and admins. Complete emails and messages for the team are sent by the
+  relay (`outbox.py`). A topic belongs to one of them only.
+- **SMTP or Resend.** SMTP keeps the choice of provider open; Resend is there
+  because some hosts block SMTP. Neither falls back to an unencrypted
+  connection.
+- Each row is committed after it is sent, so a crash repeats one message at most.
+- Errors in the log carry the provider's code, never the address.
+
+## Account and workspace deletion
+- **Account.** The user row stays, anonymized, so audit logs keep a reference.
+  Email, name, password, identities, saved changes, notifications, queued and
+  sent emails and the address on old invitations go at once. The email that
+  confirms the deletion, and messages to support, stay about 30 days.
+- **An unverified address proves nothing.** Signing up with somebody else's
+  address gives no access to that person's invitations or messages, in the
+  export or by deleting the account.
+- **Billing first.** A live subscription must be canceled before its workspace
+  is deleted. An open Checkout page is closed at Stripe; if it was just paid,
+  the payment is applied and the deletion refused.
+- **A deleted workspace is marked, not erased**: its rows stay for ledgers and
+  billing records.
+- **OPEN, free trials:** deleting a workspace, or giving it to somebody else,
+  frees the owner's one free trial, so a person can start another. Options:
+  accept it (a new email address already gets around the limit), or let the new
+  workspace inherit the old trial's end date.
+
 ## Browser rendering
 - A check renders only when the page type's extractor finds nothing in the
   plain HTML and the page is a JavaScript shell (scripts plus an empty app
@@ -307,7 +336,7 @@ founder/engineering decision.
   started is above `COMI_COST_ALERT_SHARE_PCT` (20%) of its monthly price
   (plan plus add-on units). It is shown live in the console and queued once
   per organization and cycle as `admin.cost_alert` by `comi.cost_alerts`
-  (hourly). Delivering it needs an outbox sender.
+  (hourly) and emailed to `COMI_TEAM_EMAIL`.
 - **Audit.** Pausing and resuming a source both require a reason and are
   audited with the actor (staff user, or the admin token) and request ID.
   Reading the console is not audited.
@@ -356,7 +385,7 @@ New API (all tenant-scoped, RBAC-checked, CSRF on writes):
   (display name, audited).
 - `POST /v1/contact`: public, rate limited per IP and per email
   (`COMI_CONTACT_RATE_PER_IP`, default 5/hour), stored in the outbox as
-  `support.contact`. Nothing is emailed until an outbox relay exists.
+  `support.contact` and emailed to `COMI_TEAM_EMAIL`.
 - Stripe Checkout and the portal now return to `/orgs/{id}/billing`;
   `/orgs/{id}/usage?billing=…` redirects there for old sessions.
 
@@ -406,8 +435,8 @@ Screens and what they call:
 - **Team, Usage, Billing, Audit log, Settings, Admin**: existing endpoints
   plus the new ones above.
 
-Visual differences from the Phase 1 screens: no Notifications page (no
-backend for it); no "All screens"/preview role switcher (roles come from
+Visual differences from the Phase 1 screens: notifications are a bell in the
+header, not a page; no "All screens"/preview role switcher (roles come from
 the session); the evidence page shows captured values in a disclosure;
 fictional names in marketing illustrations; the workspace switcher lists
 real memberships.
@@ -415,12 +444,10 @@ real memberships.
 ## Not built yet (deferred by plan)
 
 - Gzip sitemaps; renderer pool.
-- Delivery of outbox messages (`usage.alert`, `subscription.plan_changed`,
-  `billing.*`, `admin.cost_alert`, `support.contact`, invites, verification),
-  `trial.*`, `brief.weekly`): the sender interface exists, no email provider
-  is connected. In-app notifications, history limits on the feed.
-- Password change and reset, ownership transfer, workspace deletion.
-- S3/R2 evidence storage and retention pruning.
+- History limits on the feed; email or chat alerts for single changes (they are
+  in the app at once and in the weekly brief).
+- Export of a whole workspace. The personal export covers one person's data.
+- S3/R2 evidence storage and evidence retention.
 
 ## Open before taking real payments
 

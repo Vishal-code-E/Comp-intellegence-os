@@ -34,6 +34,10 @@ class BillingGateway(Protocol):
         """Settle the organization's latest checkout with the provider."""
         ...
 
+    def close_checkouts(self, session: Session, org_id: uuid.UUID) -> None:
+        """Make open checkouts unpayable; refuses (409) if one was just paid."""
+        ...
+
     def portal_url(self, org_id: uuid.UUID, customer_id: str) -> str: ...
 
     def upgrade(self, session: Session, sub: Subscription, target: Plan, now: datetime,
@@ -63,6 +67,9 @@ class NotConfigured:
     live = tax_added = False
     start_checkout = confirm_checkout = portal_url = upgrade = add_addons = schedule_downgrade = cancel_downgrade = \
         verify_webhook = ingest = staticmethod(_unavailable)
+
+    def close_checkouts(self, session: Session, org_id: uuid.UUID) -> None:
+        """Nothing was sold, so nothing is open."""
 
 
 @lru_cache

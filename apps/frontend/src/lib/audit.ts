@@ -16,6 +16,7 @@ export const AUDIT_FILTERS: { value: string; label: string }[] = [
 const VERBS: Record<string, string> = {
   "org.created": "created the workspace",
   "org.renamed": "renamed the workspace",
+  "org.ownership_transferred": "transferred ownership",
   "invite.created": "invited",
   "invite.revoked": "revoked the invite for",
   "invite.accepted": "accepted an invite",

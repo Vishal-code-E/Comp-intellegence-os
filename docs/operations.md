@@ -8,7 +8,7 @@ behind it is in the project's "compeior production hardening audit" doc.
 Set `COMI_ENV=production` on every deployed service. The API and Celery
 refuse to start while any laptop-only setting is present (private hosts
 allow-list, inline checks, `memory://` rate limits, missing secret key,
-insecure cookies, localhost URLs, the `log` outbox sender, development
+insecure cookies, localhost URLs, the `log` outbox sender, incomplete email settings, development
 database credentials) and print the full list. Start from
 `apps/backend/.env.production.example`.
 
@@ -49,23 +49,48 @@ users.
 - Database: pool size, overflow, recycle and a 30 s statement timeout are
   configurable (`COMI_DB_*`).
 
-## Outbox delivery
+## Email
 
-`COMI_OUTBOX_SENDER=none` keeps messages pending until a provider exists, so
-nothing is lost. To add an email provider, implement `Sender.send(topic,
-payload)` in `comi_worker/outbox.py` and select it in `get_sender`. The
-`trial.ending`, `trial.ended` and `brief.weekly` payloads are finished emails
-(`to`, `subject`, `text`, `html`); other topics still need a template. With
-`log`, finished emails are printed in the worker log. Trial emails and weekly
-briefs are only queued while a sender exists, so no stale backlog builds up;
-if customers cannot pay yet, set `COMI_TRIAL_EXPIRY_ENABLED=false`. Failures
-retry with exponential backoff (30 s doubling, max 6 h) and become `dead`
-after `COMI_OUTBOX_MAX_ATTEMPTS`.
+Every email and alert is an outbox row, written with the change that caused it.
+`comi.relay_outbox` sends what is due every 30 seconds.
+
+To connect a provider:
+
+1. Verify your sending domain with it and add the SPF and DKIM records it gives
+   you (and a DMARC record), or mail lands in spam.
+2. Set `COMI_EMAIL_FROM`, `COMI_TEAM_EMAIL` and one of:
+   - `COMI_OUTBOX_SENDER=smtp` with `COMI_SMTP_HOST`, `_PORT`, `_USERNAME`,
+     `_PASSWORD`: works with any provider. Port 587 uses `starttls`, port 465 `tls`.
+   - `COMI_OUTBOX_SENDER=resend` with `COMI_RESEND_API_KEY`: over HTTPS, for
+     hosts that block SMTP (Railway below its Pro plan).
+3. From `apps/backend`, with those settings:
+   `python scripts/send_test_email.py you@example.com`
+4. Restart the API, both workers and Beat.
+
+| Goes to | What |
+|---|---|
+| The person | verification, invitation, password reset and change, account deleted |
+| Owners | trial ending and ended |
+| Owners and admins | usage alerts, failed and recovered payments, plan changes, cancellation (also in the app) |
+| Members who want it | weekly brief |
+| `COMI_TEAM_EMAIL` | contact form (reply answers the sender), cost alerts, chargebacks, duplicate subscriptions |
+
+Without a provider (`none`), account emails and messages for the team wait and
+are sent once one is connected; by then old links may have expired. Trial
+notices, usage and billing emails and briefs are not queued at all, so no stale
+backlog goes out. If customers cannot pay yet, set
+`COMI_TRIAL_EXPIRY_ENABLED=false`.
+
+Failures retry with exponential backoff (30 s doubling, max 6 h) and become
+`dead` after `COMI_OUTBOX_MAX_ATTEMPTS` (8, about an hour), which raises an
+alert. After three failures in a row the relay stops until its next run.
+A crash can repeat one message; Resend drops the repeat.
 
 ## Retention
 
 `comi.prune_expired` runs daily and deletes expired sessions, old
-idempotency keys, delivered outbox rows and finished discovery jobs
+idempotency keys, delivered outbox rows, finished discovery jobs and read
+notifications
 (`COMI_RETENTION_*`). Evidence, observations, audit logs, ledgers and billing
 records are never pruned by it; it only clears the stored bodies of handled
 payment webhooks after `COMI_RETENTION_BILLING_PAYLOAD_DAYS` (90), because

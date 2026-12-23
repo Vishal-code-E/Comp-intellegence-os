@@ -4,7 +4,7 @@ import { api, check, devSupport, expectAccessible, seedWatch, setFixtureVersion,
 test.describe.configure({ mode: "serial" });
 
 test("signed-out screens are accessible", async ({ page }) => {
-  for (const path of ["/", "/contact", "/login", "/register", "/verify-email", "/invites/accept"]) {
+  for (const path of ["/", "/contact", "/login", "/register", "/forgot-password", "/reset-password?token=x", "/terms", "/privacy", "/verify-email", "/invites/accept"]) {
     await page.goto(path);
     await expect(page.locator("main")).toBeVisible();
     await expectAccessible(page);

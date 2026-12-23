@@ -53,7 +53,8 @@ checking the plan shown in the app after each:
 - **Its own database.** One that has seen test payments is refused.
 - Settings from `apps/backend/.env.production.example`, in the host's secret store.
 - Run `alembic upgrade head`.
-- Connect an email provider, or customers get no invites or billing notices.
+- Connect an email provider ([operations.md](operations.md), "Email"), or
+  customers get no invites or billing notices.
 
 ## 5. Create the live prices, portal and webhook
 

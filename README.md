@@ -35,6 +35,7 @@ frontend commands (`npm`) run from `apps/frontend`.
 | MON-03 HTTP fetch: timeouts, conditional GET, bounded bytes/redirects, retries with jitter | `fetch.py` |
 | MON-04/05 pricing extraction (JSON-LD + card heuristics), normalization, evidence location, confidence | `extract/pricing.py`, `normalize.py` |
 | Product and changelog pages: titled sections and dated or versioned entries, compared and confirmed one by one | `extract/pages.py`, `extract/adapters.py`, `diff.py` |
+| Account recovery, deletion and personal data export; in-app notifications; email over SMTP or Resend | `routes/account.py`, `export.py`, `comi_api/lifecycle.py`, `inbox.py`, `outbox.py`, `mail.py`, `team_mail.py` |
 | Trial expiry with reminder emails; weekly brief email per member | `lifecycle.py`, `mail.py`, `briefs.py` |
 | MON-06 immutable observations, normalized hash, content-addressed evidence | `pipeline._observe`, `evidence.py`, DB triggers |
 | MON-07 diff, classification, confirmation over consecutive checks | `diff.py`, `pipeline._evaluate` |
@@ -149,7 +150,11 @@ Contracts: `apps/backend/contracts/comi_contracts/tenant.py`, exported to
 | POST | `/v1/auth/logout` | revokes the server-side session |
 | GET | `/v1/auth/me` | user, identities, memberships, `csrf_token` |
 | PATCH | `/v1/auth/me` | `display_name` (blank clears it); audited |
-| POST | `/v1/contact` | public; `name`, `email`, `topic`, `message` → 202 `{status: "received", reference}`; rate limited per IP and email; stored in the outbox (not emailed yet) |
+| POST | `/v1/contact` | public; `name`, `email`, `topic`, `message` → 202 `{status: "received", reference}`; rate limited per IP and email; emailed to `COMI_TEAM_EMAIL` |
+| POST | `/v1/auth/password/forgot`, `/v1/auth/password/reset` | emails a link that works once, for an hour; always 202, so it does not reveal accounts. A reset ends every session |
+| POST | `/v1/auth/password/change` | needs the current password; sets a first one on SSO-only accounts; ends other sessions |
+| GET | `/v1/auth/me/export` | the caller's personal data as JSON: profile, sign-in methods, memberships, invitations, sessions, saved changes, notifications, support messages, own actions |
+| DELETE | `/v1/auth/me` | `confirm_email` and `password`; 409 `sole_owner`, `subscription_active` or `checkout_already_paid` |
 | POST | `/v1/auth/verify-email`, `/v1/auth/verify-email/resend` | signed, expiring token from the email |
 | GET | `/v1/auth/{provider}/login` | `google` or `microsoft`; OIDC code flow with PKCE (S256), state, nonce. `?link=true` links the provider to the signed-in account |
 | GET | `/v1/auth/{provider}/callback` | validates state, exchanges the code, verifies the ID token (signature, iss, aud, exp, nonce), signs in, 303 to `COMI_POST_LOGIN_REDIRECT` |
@@ -181,6 +186,9 @@ ID-token claims `email` and `xms_edov`.
 | GET, PATCH | `/v1/orgs/{id}/notifications` | all, for themselves; `weekly_brief` on or off. `delivery_available` is false until an email sender is configured |
 | GET, POST | `/v1/orgs/{id}/invites` | Owner, Admin; POST reserves a seat (409 `seats_limit_reached`) and emails a token via the outbox |
 | DELETE | `/v1/orgs/{id}/invites/{iid}` | Owner, Admin; revokes and releases the seat |
+| POST | `/v1/orgs/{id}/transfer-ownership` | Owner; `user_id` of an active member, the caller becomes Admin |
+| DELETE | `/v1/orgs/{id}` | Owner; `confirm_name`; 409 while a subscription is live |
+| GET, POST | `/v1/orgs/{id}/inbox`, `/inbox/read` | all, their own in-app notifications |
 | POST | `/v1/invites/accept` | the signed-in user, whose verified email must match the invite |
 
 ### Competitors, watches, checks, events
@@ -370,7 +378,7 @@ Owners can reactivate suspended members later (PATCH, seat-checked).
    Nobody is removed; new invites are blocked until usage fits.
 9. **Admins and the team.** Admins may invite admins, analysts and viewers
    and remove analysts and viewers. Only Owners remove admins. The Owner role
-   cannot be invited (ownership transfer is not built).
+   cannot be invited; an Owner transfers it.
 10. **Events identity.** Change events are shared per public source, so the
     feed item ID (`eid`) is the tenant-private delivery ID. Only confirmed
     events delivered to one of the org's watches are visible.
@@ -382,9 +390,9 @@ Owners can reactivate suspended members later (PATCH, seat-checked).
     shared with other tenants.
 13. **Registration reveals existing emails** (409 `email_taken`). Confirm
     whether enumeration protection (always 202 + email) is wanted before launch.
-14. **Emails** (verification, invites) go to the transactional outbox, whose
-    relay is still a placeholder; their payloads contain the token in plain
-    text until a real email provider replaces the relay.
+14. **Emails** go through the transactional outbox (docs/operations.md). Rows for
+    verification, invites and resets hold the link's token in plain text until
+    they are pruned, 30 days after sending; the links expire sooner.
 
 Step 2 (plans, quotas, usage):
 

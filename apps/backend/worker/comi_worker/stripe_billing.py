@@ -492,6 +492,14 @@ class StripeGateway:
                 raise BillingError("checkout_already_paid",
                                    "a checkout for this workspace was just paid; you won't be charged again", 409)
 
+    def close_checkouts(self, session: Session, org_id: uuid.UUID) -> None:
+        """For a workspace that is being deleted. The caller holds its row lock."""
+        if session.execute(select(BillingCheckout.id).where(
+                BillingCheckout.org_id == org_id, BillingCheckout.provider == PROVIDER,
+                BillingCheckout.status == "open").limit(1)).first() is not None:
+            self.ensure_prices(session)
+            self._close_open_checkouts(session, org_id)
+
     def _settle(self, session: Session, co: BillingCheckout, remote: dict, now: datetime) -> str:
         """Apply a Checkout session as Stripe reports it now: ``open``,
         ``expired``, ``processing`` (paid, not active yet) or ``complete``."""

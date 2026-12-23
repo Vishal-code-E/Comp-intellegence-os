@@ -1,0 +1,27 @@
+{
+  "properties": {
+    "confirm_email": {
+      "format": "email",
+      "title": "Confirm Email",
+      "type": "string"
+    },
+    "password": {
+      "anyOf": [
+        {
+          "maxLength": 256,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Password"
+    }
+  },
+  "required": [
+    "confirm_email"
+  ],
+  "title": "AccountDeleteIn",
+  "type": "object"
+}

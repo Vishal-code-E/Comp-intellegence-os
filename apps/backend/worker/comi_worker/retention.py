@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import delete, null, or_, update
 from sqlalchemy.orm import Session
 
-from comi_core.models import AuthSession, BillingEvent, DiscoveryJob, IdempotencyKey, Outbox
+from comi_core.models import AuthSession, BillingEvent, DiscoveryJob, IdempotencyKey, Notification, Outbox
 from comi_core.settings import Settings
 
 
@@ -34,4 +34,7 @@ def prune(session: Session, now: datetime, s: Settings) -> dict[str, int]:
     run("billing_payloads", update(BillingEvent).where(
         BillingEvent.status.in_(("processed", "ignored")), BillingEvent.payload.is_not(None),
         BillingEvent.received_at < now - timedelta(days=s.retention_billing_payload_days)).values(payload=null()))
+    run("notifications", delete(Notification).where(
+        Notification.read_at.is_not(None),
+        Notification.created_at < now - timedelta(days=s.retention_notifications_read_days)))
     return counts

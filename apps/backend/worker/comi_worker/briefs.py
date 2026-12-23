@@ -67,7 +67,7 @@ def next_send(now: datetime, hour: int) -> datetime:
 # --------------------------------------------------------------- wording
 
 
-def _money(value: dict[str, Any] | None) -> str | None:
+def money(value: dict[str, Any] | None) -> str | None:
     amount = (value or {}).get("amount_minor")
     if amount is None:
         return None
@@ -88,7 +88,7 @@ def event_title(event_type: str, field_key: str, old: dict | None, new: dict | N
         return f"{'Added' if old is None else 'Removed' if new is None else 'Updated'}: {item}"
     plan = field_key.split("|")[0].replace("-", " ").strip()
     plan = plan[:1].upper() + plan[1:] or "Plan"
-    before, after = _money(old), _money(new)
+    before, after = money(old), money(new)
     prices = f" ({before} to {after})" if before and after else ""
     if event_type in ("price_increase", "price_decrease"):
         verb = "increased" if event_type == "price_increase" else "decreased"

@@ -31,6 +31,7 @@ export function apiEnv(): Record<string, string> {
     COMI_INLINE_CHECKS: "true",
     COMI_RATE_LIMIT_STORAGE: "memory://",
     COMI_ALLOW_PRIVATE_HOSTS: "127.0.0.1",
+    COMI_HOST_FETCH_RATE: "", // every fixture page is on one host
     COMI_EVIDENCE_DIR: path.join(ROOT, "apps/frontend/test-results/e2e-evidence"),
     COMI_LOGIN_RATE_PER_IP: "10000/minute",
     COMI_LOGIN_RATE_PER_EMAIL: "10000/minute",

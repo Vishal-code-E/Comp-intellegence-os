@@ -11,7 +11,10 @@ function sessionEnded(err: unknown) {
 
 /** Public pages that handle being signed out themselves: a 401 there is
  * expected, not an ended session. */
-const SIGNED_OUT_OK = ["/login", "/register", "/verify-email", "/invites/", "/contact"];
+const SIGNED_OUT_OK = [
+  "/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/invites/",
+  "/contact", "/terms", "/privacy", "/refunds",
+];
 
 export function expectsSignedOut(pathname: string) {
   return pathname === "/" || SIGNED_OUT_OK.some((p) => pathname === p || pathname.startsWith(p.endsWith("/") ? p : `${p}/`));

@@ -1,0 +1,23 @@
+{
+  "properties": {
+    "ids": {
+      "anyOf": [
+        {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Ids"
+    }
+  },
+  "title": "NotificationsRead",
+  "type": "object"
+}

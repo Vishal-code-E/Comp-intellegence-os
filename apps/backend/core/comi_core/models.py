@@ -215,7 +215,8 @@ class User(Base):
     # Platform staff (operator console). Granted only by an operator, never via the API.
     is_staff: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     created_at: Mapped[datetime] = _ts()
-    __table_args__ = (CheckConstraint("status IN ('active', 'disabled')", name="status_valid"),)
+    # "deleted": the account was deleted by its owner and its personal data anonymized.
+    __table_args__ = (CheckConstraint("status IN ('active', 'disabled', 'deleted')", name="status_valid"),)
 
 
 class UserIdentity(Base):
@@ -925,6 +926,27 @@ class Outbox(Base):
     __table_args__ = (
         _enum_check("status", OutboxStatus),
         Index("ix_outbox_pending", "status", "available_at"),
+    )
+
+
+class Notification(Base):
+    """In-app notification for one member of one organization (bell in the
+    app). Fanned out from outbox rows, so it works without an email provider."""
+
+    __tablename__ = "notifications"
+    id: Mapped[uuid.UUID] = _pk()
+    org_id: Mapped[uuid.UUID] = _fk("organizations.id")
+    user_id: Mapped[uuid.UUID] = _fk("users.id")
+    kind: Mapped[str] = mapped_column(String(60))
+    title: Mapped[str] = mapped_column(String(300))
+    body: Mapped[str | None] = mapped_column(Text)
+    link: Mapped[str | None] = mapped_column(Text)
+    dedup_key: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = _ts()
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (
+        UniqueConstraint("user_id", "dedup_key", name="uq_notifications_user_dedup"),
+        Index("ix_notifications_user_org_created", "user_id", "org_id", "created_at"),
     )
 
 

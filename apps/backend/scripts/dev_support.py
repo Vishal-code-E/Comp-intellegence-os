@@ -1,11 +1,12 @@
 """Local development and end-to-end test helpers. Not for production.
 
-Email delivery is not built yet (messages wait in the outbox), so locally
-you read verification and invite links from here. Refuses to run unless the
+Locally no email leaves the machine (COMI_OUTBOX_SENDER=log), so you read
+verification, invite and password reset links from here. Refuses to run unless the
 database name ends in _dev, _e2e or _test.
 
   python scripts/dev_support.py verify-link EMAIL [--web http://localhost:3000]
   python scripts/dev_support.py invite-link EMAIL [--web ...]
+  python scripts/dev_support.py reset-link EMAIL [--web ...]
   python scripts/dev_support.py create-db                 (creates the configured database if missing)
   python scripts/dev_support.py make-staff EMAIL
   python scripts/dev_support.py set-limit ORG_ID METRIC VALUE
@@ -25,6 +26,8 @@ from comi_core.db import session_scope
 from comi_core.models import Entitlement, Outbox, User
 from comi_core.settings import get_settings
 
+LINKS = {"verify-link": ("auth.verify_email", "verify-email"), "invite-link": ("invite.created", "invites/accept"),
+         "reset-link": ("auth.password_reset", "reset-password")}
 SAFE_SUFFIXES = ("_dev", "_e2e", "_test")
 
 
@@ -39,7 +42,7 @@ def _latest(topic: str, email: str) -> dict:
         rows = db.execute(select(Outbox).where(Outbox.topic == topic).order_by(Outbox.created_at.desc())
                           ).scalars().all()
         for row in rows:
-            if row.payload.get("email", "").lower() == email.lower():
+            if (row.payload.get("to") or row.payload.get("email", "")).lower() == email.lower():
                 return row.payload
     sys.exit(f"no {topic} message for {email}")
 
@@ -59,7 +62,7 @@ def _create_db() -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="cmd", required=True)
-    for name in ("verify-link", "invite-link"):
+    for name in LINKS:
         p = sub.add_parser(name)
         p.add_argument("email")
         p.add_argument("--web", default="http://localhost:3000")
@@ -85,9 +88,8 @@ def main() -> None:
     if args.cmd == "create-db":
         _create_db()
         return
-    if args.cmd in ("verify-link", "invite-link"):
-        topic, path = ("auth.verify_email", "verify-email") if args.cmd == "verify-link" else \
-            ("invite.created", "invites/accept")
+    if args.cmd in LINKS:
+        topic, path = LINKS[args.cmd]
         token = _latest(topic, args.email)["token"]
         print(token if args.token_only else f"{args.web}/{path}?token={token}")
     elif args.cmd == "make-staff":

@@ -1,5 +1,5 @@
-"""Public contact form. Messages are stored in the outbox for the team; email
-delivery is not built yet, so the answer says "received", never "sent"."""
+"""Public contact form. Messages are stored in the outbox and emailed to
+COMI_TEAM_EMAIL by the relay, so the answer says "received", never "sent"."""
 
 from __future__ import annotations
 

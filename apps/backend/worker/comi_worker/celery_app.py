@@ -47,6 +47,7 @@ app.conf.update(
         "http-heartbeat": {"task": "comi.http_heartbeat", "schedule": 60.0,
                            "options": {"expires": heartbeat.HTTP_CANARY_EXPIRES_S}},
         "relay-outbox": {"task": "comi.relay_outbox", "schedule": 30.0},
+        "fan-out-notifications": {"task": "comi.fan_out_notifications", "schedule": 20.0},
         "reconcile-reservations": {"task": "comi.reconcile_reservations", "schedule": 900.0},
         "expire-invitations": {"task": "comi.expire_invitations", "schedule": 900.0},
         "roll-over-subscriptions": {"task": "comi.roll_over_subscriptions", "schedule": 300.0},
@@ -119,7 +120,16 @@ def relay_outbox(batch: int = 100) -> int:
 
     with session_scope() as session:
         return relay(session, get_sender(settings), utcnow(), batch=batch,
-                     max_attempts=settings.outbox_max_attempts)
+                     max_attempts=settings.outbox_max_attempts, team_email=settings.team_email)
+
+
+@app.task(name="comi.fan_out_notifications")
+def fan_out_notifications(batch: int = 200) -> int:
+    """Turn change, usage and billing outbox rows into in-app notifications."""
+    from comi_worker.inbox import fan_out
+
+    with session_scope() as session:
+        return fan_out(session, utcnow(), batch=batch)
 
 
 @app.task(name="comi.prune_expired")

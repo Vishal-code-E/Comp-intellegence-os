@@ -20,6 +20,7 @@ from comi_core.models import (
     Invitation, Membership, Organization, Outbox, Subscription, User, utcnow,
 )
 from comi_core.settings import get_settings
+from comi_worker import mail
 from comi_api import entitlements as ent
 from comi_api.deps import ADMIN, OWNER, lock_org
 from comi_api.errors import ApiError, conflict, forbidden, not_found
@@ -95,9 +96,11 @@ def create_invite(db: Session, org_id: uuid.UUID, actor_id: uuid.UUID, email: st
                         expires_at=now + timedelta(hours=get_settings().invite_ttl_hours))
     db.add(invite)
     db.flush()
+    org_name = db.get(Organization, org_id).name
     db.add(Outbox(topic="invite.created", dedup_key=f"invite:{invite.id}", payload={
         "invite_id": str(invite.id), "org_id": str(org_id), "email": email, "role": role,
         "token": token, "expires_at": invite.expires_at.isoformat(),
+        **mail.invite(email, org_name, role, token),
     }))
     return invite, token
 
@@ -183,7 +186,7 @@ def update_member(db: Session, org_id: uuid.UUID, actor: Membership, target_user
                   status: str | None, role: str | None) -> Membership:
     """Reactivate or suspend a member, or change a non-owner's role.
     Activation re-checks the seat limit (409). Owners are not changed here
-    (ownership transfer is not built). Admins manage analysts and viewers."""
+    (ownership moves with POST /transfer-ownership). Admins manage analysts and viewers."""
     now = utcnow()
     lock_org(db, org_id)
     target = db.execute(

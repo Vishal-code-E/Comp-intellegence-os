@@ -1,0 +1,82 @@
+{
+  "$defs": {
+    "NotificationOut": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "body": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Body"
+        },
+        "link": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Link"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "read": {
+          "title": "Read",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "body",
+        "link",
+        "created_at",
+        "read"
+      ],
+      "title": "NotificationOut",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/NotificationOut"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "unread": {
+      "title": "Unread",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "items",
+    "unread"
+  ],
+  "title": "NotificationList",
+  "type": "object"
+}

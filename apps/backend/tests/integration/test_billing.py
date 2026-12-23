@@ -29,7 +29,7 @@ from comi_worker.pipeline import register_source
 from comi_worker.scheduler import plan_due
 from comi_worker.stripe_billing import StripeGateway, build_gateway, reconcile, retry_failed
 
-from .api_helpers import add_member, create_org, new_client, register
+from .api_helpers import PASSWORD, add_member, create_org, new_client, register
 
 SECRET = "whsec_test_comi"
 PRICES = ("price_starter=plan:starter@1,price_growth=plan:growth@1,price_business=plan:business@1,"
@@ -944,3 +944,36 @@ def test_admin_margin_render_cost_and_cost_alerts(api, fake_stripe, session, fix
         reasons = [d["reason"] for d in db.execute(select(AuditLog.details).where(
             AuditLog.action.in_(("source.paused", "source.resumed"))).order_by(AuditLog.created_at)).scalars()]
     assert reasons == ["cost spike", "rate fixed"]
+
+
+# ------------------------------------------------------ workspace deletion
+
+
+def _delete_workspace(owner, org_id):
+    return owner.client.request("DELETE", f"/v1/orgs/{org_id}", json={"confirm_name": "Acme Intelligence"},
+                                headers={"x-csrf-token": owner.csrf})
+
+
+def test_deleting_a_workspace_closes_its_open_checkout(api, fake_stripe):
+    owner = register()
+    org_id = create_org(owner)
+    assert owner.post(f"/v1/orgs/{org_id}/billing/checkout", json={"plan_code": "growth"}).status_code == 202
+    [session_id] = fake_stripe.sessions
+    assert _delete_workspace(owner, org_id).status_code == 204
+    assert fake_stripe.sessions[session_id]["status"] == "expired"  # nobody can pay for it any more
+
+
+@pytest.mark.parametrize("target", ["workspace", "account"])
+def test_a_checkout_that_was_just_paid_stops_the_deletion(api, fake_stripe, target):
+    owner = register()
+    org_id = create_org(owner)
+    owner.post(f"/v1/orgs/{org_id}/billing/checkout", json={"plan_code": "growth"})
+    [session_id] = fake_stripe.sessions
+    fake_stripe.pay(session_id, org_id, [("price_growth", 1)])  # the webhook has not arrived yet
+    r = _delete_workspace(owner, org_id) if target == "workspace" else owner.client.request(
+        "DELETE", "/v1/auth/me", json={"confirm_email": owner.email, "password": PASSWORD},
+        headers={"x-csrf-token": owner.csrf})
+    assert r.status_code == 409 and r.json()["code"] == "checkout_already_paid"
+    sub = owner.get(f"/v1/orgs/{org_id}/subscription").json()  # still there, and paid
+    assert sub["billing"]["has_provider_subscription"]
+    assert _delete_workspace(owner, org_id).json()["code"] == "subscription_active"

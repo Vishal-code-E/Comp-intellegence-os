@@ -4,6 +4,8 @@ fails with the full list instead of one item per attempt."""
 
 from __future__ import annotations
 
+from email.utils import parseaddr
+
 from comi_core.settings import Settings
 
 
@@ -36,6 +38,23 @@ def live_problems(s: Settings) -> list[str]:
     return out
 
 
+def sender_problems(s: Settings) -> list[str]:
+    """What the chosen email sender still needs, in any environment."""
+    name = s.outbox_sender.strip().lower()
+    if name in ("", "none", "log"):
+        return []
+    if name not in ("smtp", "resend"):
+        return [f'COMI_OUTBOX_SENDER must be "smtp", "resend", "none" or "log" (is {s.outbox_sender!r})']
+    out: list[str] = []
+    if "@" not in parseaddr(s.email_from)[1]:
+        out.append('COMI_EMAIL_FROM must be the sender, e.g. "compeior <hello@example.com>"')
+    if name == "resend" and not s.resend_api_key:
+        out.append("COMI_RESEND_API_KEY must be set with COMI_OUTBOX_SENDER=resend")
+    if name == "smtp" and not s.smtp_host:
+        out.append("COMI_SMTP_HOST must be set with COMI_OUTBOX_SENDER=smtp")
+    return out
+
+
 def problems(s: Settings) -> list[str]:
     if s.env != "production":
         return live_problems(s)
@@ -57,6 +76,11 @@ def problems(s: Settings) -> list[str]:
     if s.outbox_sender == "log":
         out.append('COMI_OUTBOX_SENDER must not be "log" (messages would be marked sent without delivery); '
                    'use "none" until an email provider is configured')
+    out += sender_problems(s)
+    if s.outbox_sender in ("smtp", "resend") and "@" not in s.team_email:
+        out.append("COMI_TEAM_EMAIL must be set: contact messages and chargeback alerts would reach nobody")
+    if s.outbox_sender == "smtp" and s.smtp_security == "none":
+        out.append("COMI_SMTP_SECURITY must be starttls or tls (sign-in links would travel unencrypted)")
     if "comi:comi@" in s.database_url:
         out.append("COMI_DATABASE_URL uses the development credentials")
     if s.admin_token and len(s.admin_token) < 32:

@@ -10,6 +10,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { AppShell, type NavItem, type NavSection, SidebarAction } from "./app-shell";
+import { NotificationBell } from "./notification-bell";
 import { RoleBadge } from "./role-badge";
 
 /** Page names for the breadcrumb, keyed by the first path segment after the org. */
@@ -135,7 +136,7 @@ export function OrgShell({ me, orgId, membership, children }: {
       crumbs={crumbs}
       settingsHref={`/orgs/${orgId}/settings`}
       bare={bare}
-      headerExtra={bare && !readOnly ? undefined : badge}
+      headerExtra={<>{bare && !readOnly ? null : badge}<NotificationBell orgId={orgId} /></>}
       footer={
         <>
           {me.is_staff && <SidebarAction href="/admin" icon="staff">Operator console</SidebarAction>}
